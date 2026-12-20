@@ -7,70 +7,59 @@
              x:Class="Owbm.Desktop.Views.KconfigView"
              x:DataType="vm:KconfigViewModel"
              KeyDown="OnKconfigKeyDown">
-    <Grid RowDefinitions="Auto,Auto,*">
-        <!-- 42px Compact Single-Row IDE Header -->
-        <Border Grid.Row="0" Classes="ide-header-bar">
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
-                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Path Classes="ide-icon accent" Data="{StaticResource IconSliders}" />
-                    <TextBlock Text="配置菜单 (Kconfig)" Classes="ide-page-title" />
-                    <Border Classes="ide-badge-warning" IsVisible="{Binding IsDirty}">
-                        <TextBlock Text="未存档修改" FontSize="11" Foreground="{DynamicResource IdeWarningTextBrush}" FontWeight="SemiBold" />
-                    </Border>
-                    <Border Classes="ide-badge-accent" IsVisible="{Binding IsBackgroundReloading}">
-                        <TextBlock Text="{Binding BackgroundReloadStatusText}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
-                    </Border>
-                    <Border Classes="ide-badge-success" IsVisible="{Binding HasCopiedNotice}">
-                        <TextBlock Text="{Binding CopiedNotice}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeSuccessTextBrush}" />
-                    </Border>
-                </StackPanel>
+    <Panel>
+        <Grid RowDefinitions="Auto,*">
+            <!-- 42px Compact Single-Row IDE Header -->
+            <Border Grid.Row="0" Classes="ide-header-bar">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Path Classes="ide-icon accent" Data="{StaticResource IconSliders}" />
+                        <TextBlock Text="配置菜单 (Kconfig)" Classes="ide-page-title" />
+                        <Border Classes="ide-badge-warning" IsVisible="{Binding IsDirty}">
+                            <TextBlock Text="未存档修改" FontSize="11" Foreground="{DynamicResource IdeWarningTextBrush}" FontWeight="SemiBold" />
+                        </Border>
+                        <Border Classes="ide-badge-accent" IsVisible="{Binding IsBackgroundReloading}">
+                            <TextBlock Text="{Binding BackgroundReloadStatusText}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                        </Border>
+                    </StackPanel>
 
-                <TextBlock Grid.Column="1"
-                           Text="{Binding SessionSummary}"
-                           Classes="ide-subtle ide-mono-sm"
-                           VerticalAlignment="Center"
-                           TextTrimming="CharacterEllipsis"
-                           Margin="6,0" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding SessionSummary}"
+                               Classes="ide-subtle ide-mono-sm"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="6,0" />
 
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                    <Border Classes="ide-badge" Padding="2,1">
-                        <StackPanel Orientation="Horizontal" Spacing="2">
-                            <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="缩小字号 (Ctrl+-)" Command="{Binding ZoomOutCommand}">
-                                <Path Classes="ide-icon xs" Data="{StaticResource IconZoomOut}" />
-                            </Button>
-                            <Button Classes="ide-ghost" Padding="4,2" ToolTip.Tip="重置字号 (Ctrl+0)" Command="{Binding ZoomResetCommand}">
-                                <TextBlock Text="{Binding FontSizeText}" Classes="ide-mono-sm" VerticalAlignment="Center" />
-                            </Button>
-                            <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="放大字号 (Ctrl+=)" Command="{Binding ZoomInCommand}">
-                                <Path Classes="ide-icon xs" Data="{StaticResource IconZoomIn}" />
-                            </Button>
-                        </StackPanel>
-                    </Border>
-                    <Button Classes="ide-btn" Content="加载" Command="{Binding OpenSessionCommand}" IsEnabled="{Binding !IsBusy}" />
-                    <Button Classes="ide-btn" Content="重解析" Command="{Binding ReloadSessionForceCommand}" IsEnabled="{Binding !IsBusy}" />
-                    <Button Classes="ide-btn" Content="olddefconfig" Command="{Binding SyncOlddefconfigCommand}" IsEnabled="{Binding !IsBusy}" />
-                    <Button Classes="ide-btn" Content="放弃" Command="{Binding DiscardChangesCommand}" IsEnabled="{Binding IsDirty}" />
-                    <Button Classes="ide-primary" Command="{Binding SaveArchiveCommand}" IsEnabled="{Binding IsLoaded}">
-                        <StackPanel Orientation="Horizontal" Spacing="5">
-                            <Path Classes="ide-icon sm on-accent" Data="{StaticResource IconSave}" />
-                            <TextBlock Text="保存存档" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
-        </Border>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Border Classes="ide-badge" Padding="2,1">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="缩小字号 (Ctrl+-)" Command="{Binding ZoomOutCommand}">
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconZoomOut}" />
+                                </Button>
+                                <Button Classes="ide-ghost" Padding="4,2" ToolTip.Tip="重置字号 (Ctrl+0)" Command="{Binding ZoomResetCommand}">
+                                    <TextBlock Text="{Binding FontSizeText}" Classes="ide-mono-sm" VerticalAlignment="Center" />
+                                </Button>
+                                <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="放大字号 (Ctrl+=)" Command="{Binding ZoomInCommand}">
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconZoomIn}" />
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                        <Button Classes="ide-btn" Content="加载" Command="{Binding OpenSessionCommand}" IsEnabled="{Binding !IsBusy}" />
+                        <Button Classes="ide-btn" Content="重解析" Command="{Binding ReloadSessionForceCommand}" IsEnabled="{Binding !IsBusy}" />
+                        <Button Classes="ide-btn" Content="olddefconfig" Command="{Binding SyncOlddefconfigCommand}" IsEnabled="{Binding !IsBusy}" />
+                        <Button Classes="ide-btn" Content="放弃" Command="{Binding DiscardChangesCommand}" IsEnabled="{Binding IsDirty}" />
+                        <Button Classes="ide-primary" Command="{Binding SaveArchiveCommand}" IsEnabled="{Binding IsLoaded}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Path Classes="ide-icon sm on-accent" Data="{StaticResource IconSave}" />
+                                <TextBlock Text="保存存档" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
-        <!-- Incremental Diff Feedback Banner -->
-        <ui:FAInfoBar Grid.Row="1"
-                      Margin="12,8,12,0"
-                      IsOpen="{Binding HasDiffSummary}"
-                      Severity="Success"
-                      Title="已写入源码 .config"
-                      Message="{Binding LastDiffSummary}"
-                      IsClosable="True" />
-
-        <!-- Draggable 2-Pane Modern Kconfig Studio (Directory Tree lives in VS Code Primary Side Bar) -->
-        <Grid x:Name="KconfigContentGrid" Grid.Row="2" Margin="10" ColumnDefinitions="*,Auto,330">
+            <!-- Draggable 2-Pane Modern Kconfig Studio (Directory Tree lives in VS Code Primary Side Bar) -->
+            <Grid x:Name="KconfigContentGrid" Grid.Row="1" Margin="10" ColumnDefinitions="*,Auto,330">
             <!-- Left/Center Pane: Search + Filter Pills + Breadcrumbs + Structured Options -->
             <Border Grid.Column="0" Classes="ide-flat-pane" Padding="10">
                 <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
@@ -458,5 +447,79 @@
                 </Panel>
             </Border>
         </Grid>
-    </Grid>
+        </Grid>
+
+        <!-- Non-Blocking Floating IDE Toast Stack (Zero layout shift on module toggle; hover pauses auto-dismiss) -->
+        <ItemsControl x:Name="KconfigToastHost"
+                      ZIndex="50"
+                      HorizontalAlignment="Right"
+                      VerticalAlignment="Bottom"
+                      Margin="0,0,22,18"
+                      ItemsSource="{Binding Toasts}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:KconfigToastItem">
+                    <Border HorizontalAlignment="Right"
+                            Width="380"
+                            Background="{DynamicResource IdeElevatedBgBrush}"
+                            BorderBrush="{DynamicResource IdeBorderStrongBrush}"
+                            BorderThickness="1"
+                            CornerRadius="7"
+                            BoxShadow="0 8 24 0 #55000000"
+                            ClipToBounds="True"
+                            AttachedToVisualTree="OnToastCardAttached"
+                            PointerEntered="OnToastPointerEntered"
+                            PointerExited="OnToastPointerExited">
+                        <Grid ColumnDefinitions="3,Auto,*,Auto">
+                            <!-- Left Semantic Accent Bar -->
+                            <Border Grid.Column="0" Background="{DynamicResource IdeSuccessBrush}" IsVisible="{Binding IsSuccess}" />
+                            <Border Grid.Column="0" Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsInfo}" />
+                            <Border Grid.Column="0" Background="{DynamicResource IdeWarningBrush}" IsVisible="{Binding IsWarning}" />
+                            <Border Grid.Column="0" Background="{DynamicResource IdeDangerBrush}" IsVisible="{Binding IsError}" />
+
+                            <!-- Semantic Icon -->
+                            <Panel Grid.Column="1" Margin="11,10,8,10" VerticalAlignment="Top">
+                                <Path Classes="ide-icon sm success" Data="{StaticResource IconCheck}" IsVisible="{Binding IsSuccess}" />
+                                <Path Classes="ide-icon sm accent" Data="{StaticResource IconSliders}" IsVisible="{Binding IsInfo}" />
+                                <Path Classes="ide-icon sm warning" Data="{StaticResource IconAlert}" IsVisible="{Binding IsWarning}" />
+                                <Path Classes="ide-icon sm danger" Data="{StaticResource IconAlert}" IsVisible="{Binding IsError}" />
+                            </Panel>
+
+                            <!-- Title + Detail Message -->
+                            <StackPanel Grid.Column="2" Margin="0,8,6,9" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource IdeTextPrimaryBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Message}"
+                                           IsVisible="{Binding HasMessage}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource IdeTextSecondaryBrush}"
+                                           TextWrapping="Wrap"
+                                           MaxLines="3"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+
+                            <!-- Dismiss Button -->
+                            <Button Grid.Column="3"
+                                    Classes="ide-ghost"
+                                    Margin="0,6,6,0"
+                                    Padding="5,4"
+                                    VerticalAlignment="Top"
+                                    ToolTip.Tip="关闭提示"
+                                    Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).DismissToastCommand}"
+                                    CommandParameter="{Binding}">
+                                <Path Classes="ide-icon xs" Data="{StaticResource IconClose}" />
+                            </Button>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+    </Panel>
 </UserControl>

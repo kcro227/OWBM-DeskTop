@@ -167,8 +167,62 @@ public sealed record KconfigSubmenuTile(
     public string CountText => VisibleItemCount > 0 ? $"{EnabledItemCount} / {VisibleItemCount}" : "子目录";
 }
 
+public sealed partial class KconfigToastItem : ObservableObject
+{
+    private CancellationTokenSource? _dismissCts;
+
+    public string Id { get; } = Guid.NewGuid().ToString("N");
+    public string? DedupeKey { get; }
+    public bool IsHovered { get; set; }
+
+    [ObservableProperty] private string _title;
+    [ObservableProperty] private string _message;
+    [ObservableProperty] private string _kind; // "success" | "info" | "warning" | "error"
+
+    public bool IsSuccess => Kind == "success";
+    public bool IsInfo => Kind == "info";
+    public bool IsWarning => Kind == "warning";
+    public bool IsError => Kind == "error";
+    public bool HasMessage => !string.IsNullOrWhiteSpace(Message);
+
+    public KconfigToastItem(string title, string message, string kind, string? dedupeKey = null)
+    {
+        _title = title;
+        _message = message;
+        _kind = kind;
+        DedupeKey = dedupeKey;
+    }
+
+    partial void OnKindChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSuccess));
+        OnPropertyChanged(nameof(IsInfo));
+        OnPropertyChanged(nameof(IsWarning));
+        OnPropertyChanged(nameof(IsError));
+    }
+
+    partial void OnMessageChanged(string value) => OnPropertyChanged(nameof(HasMessage));
+
+    public CancellationToken ResetTimer()
+    {
+        _dismissCts?.Cancel();
+        _dismissCts?.Dispose();
+        _dismissCts = new CancellationTokenSource();
+        return _dismissCts.Token;
+    }
+
+    public void CancelTimer()
+    {
+        _dismissCts?.Cancel();
+        _dismissCts?.Dispose();
+        _dismissCts = null;
+    }
+}
+
 public partial class KconfigViewModel : ObservableObject
 {
+    private const int MaxVisibleToasts = 3;
+
     private readonly OwbmConnectionSession _conn;
     private readonly Func<bool> _canMutate;
     private readonly Action<string> _notify;
@@ -198,9 +252,9 @@ public partial class KconfigViewModel : ObservableObject
     [ObservableProperty] private string _activeHighlightTerm = string.Empty;
     [ObservableProperty] private bool _isSearchMode;
     [ObservableProperty] private bool _includeHiddenInSearch;
-    [ObservableProperty] private string _lastDiffSummary = string.Empty;
-    [ObservableProperty] private bool _hasDiffSummary;
     [ObservableProperty] private double _fontSize = 12.0;
+
+    public ObservableCollection<KconfigToastItem> Toasts { get; } = [];
 
     // Filter Mode: "all" | "enabled" | "modified"
     [ObservableProperty] private string _filterMode = "all";
@@ -277,8 +331,6 @@ public partial class KconfigViewModel : ObservableObject
 
     // Inspector
     [ObservableProperty] private KconfigSymbolDetailDto? _inspectorDetail;
-    [ObservableProperty] private string _copiedNotice = string.Empty;
-    public bool HasCopiedNotice => !string.IsNullOrEmpty(CopiedNotice);
 
     public bool HasInspectorDetail => InspectorDetail is not null;
     public string InspectorTitle => KconfigPromptParser.Parse(InspectorDetail?.Item.Prompt).Title;
@@ -356,19 +408,76 @@ public partial class KconfigViewModel : ObservableObject
         CollapseRecursive(TreeRoots);
     }
 
-    partial void OnCopiedNoticeChanged(string value) => OnPropertyChanged(nameof(HasCopiedNotice));
-
     public void NotifySymbolCopied(string fullSymbol)
     {
-        CopiedNotice = $"已复制 {fullSymbol}";
-        _ = ClearCopiedNoticeSoonAsync(CopiedNotice);
+        ShowToast("已复制配置符号", fullSymbol, kind: "info", durationMs: 1800, dedupeKey: "copy");
     }
 
-    private async Task ClearCopiedNoticeSoonAsync(string expected)
+    public void ShowToast(
+        string title,
+        string message,
+        string kind = "success",
+        int durationMs = 2800,
+        string? dedupeKey = null)
     {
-        await Task.Delay(1800);
-        if (CopiedNotice == expected)
-            CopiedNotice = string.Empty;
+        KconfigToastItem? item = null;
+        if (!string.IsNullOrEmpty(dedupeKey))
+        {
+            item = Toasts.FirstOrDefault(t => string.Equals(t.DedupeKey, dedupeKey, StringComparison.Ordinal));
+        }
+
+        if (item is not null)
+        {
+            item.Title = title;
+            item.Message = message;
+            item.Kind = kind;
+            int idx = Toasts.IndexOf(item);
+            if (idx >= 0 && idx < Toasts.Count - 1)
+                Toasts.Move(idx, Toasts.Count - 1);
+        }
+        else
+        {
+            while (Toasts.Count >= MaxVisibleToasts)
+            {
+                var oldest = Toasts[0];
+                oldest.CancelTimer();
+                Toasts.RemoveAt(0);
+            }
+            item = new KconfigToastItem(title, message, kind, dedupeKey);
+            Toasts.Add(item);
+        }
+
+        var ct = item.ResetTimer();
+        _ = AutoDismissToastAsync(item, durationMs, ct);
+    }
+
+    [RelayCommand]
+    public void DismissToast(KconfigToastItem? item)
+    {
+        if (item is null) return;
+        item.CancelTimer();
+        item.IsHovered = false;
+        Toasts.Remove(item);
+    }
+
+    private async Task AutoDismissToastAsync(KconfigToastItem item, int durationMs, CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(durationMs, ct);
+            while (item.IsHovered && !ct.IsCancellationRequested)
+            {
+                await Task.Delay(250, ct);
+                if (!item.IsHovered && !ct.IsCancellationRequested)
+                    await Task.Delay(900, ct);
+            }
+            if (!ct.IsCancellationRequested)
+            {
+                item.CancelTimer();
+                Toasts.Remove(item);
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     partial void OnSelectedTreeNodeChanged(KconfigTreeNodeViewModel? value)
@@ -492,7 +601,7 @@ public partial class KconfigViewModel : ObservableObject
                     IsLoaded = false;
                     SessionSummary = $"加载 Kconfig 失败：{ex.Message}";
                     if (notifyOnError)
-                        _notify($"打开 Kconfig 会话失败：{ex.Message}");
+                        ShowToast("打开 Kconfig 会话失败", ex.Message, kind: "error", durationMs: 4200, dedupeKey: "session");
                 }
 
                 if (myGen == _reloadGeneration)
@@ -586,7 +695,7 @@ public partial class KconfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notify($"加载菜单失败：{ex.Message}");
+            ShowToast("加载菜单失败", ex.Message, kind: "error", durationMs: 3800, dedupeKey: "nav");
         }
     }
 
@@ -620,7 +729,7 @@ public partial class KconfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notify($"搜索配置项失败：{ex.Message}");
+            ShowToast("搜索配置项失败", ex.Message, kind: "error", durationMs: 3800, dedupeKey: "search");
         }
     }
 
@@ -664,12 +773,21 @@ public partial class KconfigViewModel : ObservableObject
         if (api is null || target is null) return;
         if (!_canMutate())
         {
-            _notify("当前有构建/写任务正在运行，Kconfig 处于只读保护状态。");
+            ShowToast("工作区已锁定", "当前有构建/写任务正在运行，Kconfig 处于只读保护状态。", kind: "warning", durationMs: 3600, dedupeKey: "lock");
             return;
         }
         if (target.IsScalar)
         {
             SelectedItem = target;
+            return;
+        }
+        if (target.IsLocked)
+        {
+            SelectedItem = target;
+            var reason = string.IsNullOrWhiteSpace(target.LockReason)
+                ? "当前配置项受依赖约束锁定，可在右侧 Inspector 查看反向依赖源。"
+                : target.LockReason;
+            ShowToast($"依赖锁定 · CONFIG_{target.Symbol}", reason, kind: "warning", durationMs: 3600, dedupeKey: $"sym:{target.Symbol}");
             return;
         }
 
@@ -680,7 +798,16 @@ public partial class KconfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notify($"切换 CONFIG_{target.Symbol} 失败：{ex.Message}");
+            bool isConstraint = ex.Message.Contains("单选组", StringComparison.Ordinal)
+                                || ex.Message.Contains("无法取消", StringComparison.Ordinal)
+                                || ex.Message.Contains("不可切换", StringComparison.Ordinal)
+                                || ex.Message.Contains("受依赖", StringComparison.Ordinal);
+            ShowToast(
+                isConstraint ? $"无法切换 · CONFIG_{target.Symbol}" : $"切换 CONFIG_{target.Symbol} 失败",
+                ex.Message,
+                kind: isConstraint ? "warning" : "error",
+                durationMs: 3800,
+                dedupeKey: $"sym:{target.Symbol}");
         }
     }
 
@@ -691,7 +818,7 @@ public partial class KconfigViewModel : ObservableObject
         if (api is null || SelectedItem is null) return;
         if (!_canMutate())
         {
-            _notify("当前工作区被锁定，无法修改配置。");
+            ShowToast("工作区已锁定", "当前工作区被锁定，无法修改配置。", kind: "warning", durationMs: 3600, dedupeKey: "lock");
             return;
         }
         try
@@ -701,7 +828,7 @@ public partial class KconfigViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            _notify($"设置 CONFIG_{SelectedItem.Symbol} 失败：{ex.Message}");
+            ShowToast($"设置 CONFIG_{SelectedItem.Symbol} 失败", ex.Message, kind: "error", durationMs: 4200, dedupeKey: $"sym:{SelectedItem.Symbol}");
         }
     }
 
@@ -731,12 +858,12 @@ public partial class KconfigViewModel : ObservableObject
         {
             var res = await api.SyncKconfigOlddefconfigAsync();
             IsDirty = res.Dirty;
-            _notify(res.Message);
+            ShowToast("已完成 olddefconfig 同步", res.Message, kind: "success", durationMs: 3200, dedupeKey: "sync");
             await OpenSessionAsync(false);
         }
         catch (Exception ex)
         {
-            _notify($"执行 olddefconfig 同步失败：{ex.Message}");
+            ShowToast("执行 olddefconfig 同步失败", ex.Message, kind: "error", durationMs: 4200, dedupeKey: "sync");
         }
         finally
         {
@@ -756,12 +883,12 @@ public partial class KconfigViewModel : ObservableObject
             _sessionModifiedSymbols.Clear();
             OnPropertyChanged(nameof(ModifiedCount));
             OnPropertyChanged(nameof(ModifiedFilterLabel));
-            _notify(res.Message);
+            ShowToast("已保存平台配置存档", res.Message, kind: "success", durationMs: 3000, dedupeKey: "save");
             await _refreshParentStatus();
         }
         catch (Exception ex)
         {
-            _notify($"保存配置存档失败：{ex.Message}");
+            ShowToast("保存配置存档失败", ex.Message, kind: "error", durationMs: 4200, dedupeKey: "save");
         }
     }
 
@@ -774,17 +901,16 @@ public partial class KconfigViewModel : ObservableObject
         {
             var res = await api.DiscardKconfigChangesAsync();
             IsDirty = false;
-            HasDiffSummary = false;
             _sessionModifiedSymbols.Clear();
             OnPropertyChanged(nameof(ModifiedCount));
             OnPropertyChanged(nameof(ModifiedFilterLabel));
-            _notify(res.Message);
+            ShowToast("已放弃未存档修改", res.Message, kind: "info", durationMs: 2800, dedupeKey: "discard");
             await OpenSessionAsync(false);
             await _refreshParentStatus();
         }
         catch (Exception ex)
         {
-            _notify($"放弃修改失败：{ex.Message}");
+            ShowToast("放弃修改失败", ex.Message, kind: "error", durationMs: 4200, dedupeKey: "discard");
         }
     }
 
@@ -797,14 +923,28 @@ public partial class KconfigViewModel : ObservableObject
         OnPropertyChanged(nameof(ModifiedCount));
         OnPropertyChanged(nameof(ModifiedFilterLabel));
 
-        var parts = new List<string> { $"CONFIG_{res.Symbol} = {res.NewValue}" };
-        if (res.AutoEnabled.Count > 0)
-            parts.Add($"自动启用 {res.AutoEnabled.Count} 项 ({string.Join(", ", res.AutoEnabled.Take(4))}{(res.AutoEnabled.Count > 4 ? "…" : "")})");
-        if (res.AutoDisabled.Count > 0)
-            parts.Add($"自动取消 {res.AutoDisabled.Count} 项 ({string.Join(", ", res.AutoDisabled.Take(4))}{(res.AutoDisabled.Count > 4 ? "…" : "")})");
+        var (stateVerb, toastKind) = res.NewValue switch
+        {
+            "y" => ("已内置启用 (*)", "success"),
+            "m" => ("已设为模块 (M)", "info"),
+            "n" => ("已取消勾选 (n)", "info"),
+            _ => ($"已设为 {res.NewValue}", "success")
+        };
 
-        LastDiffSummary = string.Join(" · ", parts);
-        HasDiffSummary = true;
+        var detailParts = new List<string>();
+        if (res.AutoEnabled.Count > 0)
+            detailParts.Add($"联动启用 {res.AutoEnabled.Count} 项 ({string.Join(", ", res.AutoEnabled.Take(3))}{(res.AutoEnabled.Count > 3 ? "…" : "")})");
+        if (res.AutoDisabled.Count > 0)
+            detailParts.Add($"联动取消 {res.AutoDisabled.Count} 项 ({string.Join(", ", res.AutoDisabled.Take(3))}{(res.AutoDisabled.Count > 3 ? "…" : "")})");
+        detailParts.Add("已写入源码 .config");
+
+        int duration = (res.AutoEnabled.Count + res.AutoDisabled.Count) > 0 ? 3600 : 2500;
+        ShowToast(
+            $"{stateVerb} · CONFIG_{res.Symbol}",
+            string.Join(" · ", detailParts),
+            toastKind,
+            duration,
+            dedupeKey: $"sym:{res.Symbol}");
 
         var keepSymbol = res.Symbol;
         if (IsSearchMode)
@@ -812,9 +952,27 @@ public partial class KconfigViewModel : ObservableObject
         else
             await NavigateMenuAsync(CurrentMenuId);
 
-        SelectedItem = VisibleItems.FirstOrDefault(x => x.Symbol == keepSymbol) ?? SelectedItem;
-        await LoadSymbolInspectorAsync(keepSymbol);
-        await _refreshParentStatus();
+        var matched = VisibleItems.FirstOrDefault(x => x.Symbol == keepSymbol);
+        if (matched is not null)
+        {
+            SelectedItem = matched;
+        }
+        else
+        {
+            _ = LoadSymbolInspectorAsync(keepSymbol);
+        }
+
+        // Refresh workbench parent status asynchronously so rapid consecutive module toggles are never blocked.
+        _ = RefreshParentStatusSafeAsync();
+    }
+
+    private async Task RefreshParentStatusSafeAsync()
+    {
+        try
+        {
+            await _refreshParentStatus();
+        }
+        catch { }
     }
 
     private async Task LoadSymbolInspectorAsync(string symbol)

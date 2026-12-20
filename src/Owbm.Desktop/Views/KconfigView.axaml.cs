@@ -1,7 +1,13 @@
+using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Styling;
+using Avalonia.Threading;
 using Owbm.Desktop.ViewModels;
 
 namespace Owbm.Desktop.Views;
@@ -23,6 +29,57 @@ public partial class KconfigView : UserControl
         {
             KconfigContentGrid.ColumnDefinitions[2].Width = new GridLength(Vm.InspectorWidth, GridUnitType.Pixel);
         }
+    }
+
+    private void OnToastCardAttached(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is not Visual card) return;
+        Dispatcher.UIThread.Post(() => PlayToastEnterAnimation(card), DispatcherPriority.Render);
+    }
+
+    private static void PlayToastEnterAnimation(Visual card)
+    {
+        var anim = new Animation
+        {
+            Duration = TimeSpan.FromMilliseconds(160),
+            Easing = new CubicEaseOut(),
+            FillMode = FillMode.Forward,
+            Children =
+            {
+                new KeyFrame
+                {
+                    Cue = new Cue(0.0),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 0.0),
+                        new Setter(TranslateTransform.YProperty, 10.0)
+                    }
+                },
+                new KeyFrame
+                {
+                    Cue = new Cue(1.0),
+                    Setters =
+                    {
+                        new Setter(OpacityProperty, 1.0),
+                        new Setter(TranslateTransform.YProperty, 0.0)
+                    }
+                }
+            }
+        };
+        card.RenderTransform = new TranslateTransform(0, 10.0);
+        _ = anim.RunAsync(card);
+    }
+
+    private void OnToastPointerEntered(object? sender, PointerEventArgs e)
+    {
+        if (sender is Control { DataContext: KconfigToastItem item })
+            item.IsHovered = true;
+    }
+
+    private void OnToastPointerExited(object? sender, PointerEventArgs e)
+    {
+        if (sender is Control { DataContext: KconfigToastItem item })
+            item.IsHovered = false;
     }
 
     private void OnInspectorSplitterDragCompleted(object? sender, VectorEventArgs e)
@@ -121,11 +178,18 @@ public partial class KconfigView : UserControl
 
     private async Task CopyTextAsync(string text)
     {
-        var clip = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clip is not null)
+        try
         {
-            await clip.SetTextAsync(text);
-            Vm?.NotifySymbolCopied(text);
+            var clip = TopLevel.GetTopLevel(this)?.Clipboard;
+            if (clip is not null)
+            {
+                await clip.SetTextAsync(text);
+                Vm?.NotifySymbolCopied(text);
+            }
+        }
+        catch (Exception ex)
+        {
+            Vm?.ShowToast("复制失败", ex.Message, kind: "error", durationMs: 3000, dedupeKey: "copy");
         }
     }
 }
