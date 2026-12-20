@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -58,6 +59,7 @@ public partial class MainWindow : Window
     {
         if (Vm is null) return;
         Vm.RequestConfirmAsync = ShowConfirmModalAsync;
+        Vm.RequestPickFolderAsync = PickFolderAsync;
         Vm.RouterDeploy.RequestFlashConfirmationAsync = ShowConfirmModalAsync;
 
         // Restore persisted window geometry
@@ -210,6 +212,29 @@ public partial class MainWindow : Window
         };
         card.RenderTransform = new ScaleTransform(0.97, 0.97);
         _ = cardAnim.RunAsync(card);
+    }
+
+    private async Task<string?> PickFolderAsync(string title, string? initialPath)
+    {
+        IStorageFolder? startLocation = null;
+        if (!string.IsNullOrWhiteSpace(initialPath) && Directory.Exists(initialPath))
+        {
+            try
+            {
+                startLocation = await StorageProvider.TryGetFolderFromPathAsync(new Uri(Path.GetFullPath(initialPath)));
+            }
+            catch { }
+        }
+
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            SuggestedStartLocation = startLocation
+        });
+
+        var picked = folders.FirstOrDefault();
+        return picked?.TryGetLocalPath();
     }
 
     private async Task<bool> ShowConfirmModalAsync(string title, string message)

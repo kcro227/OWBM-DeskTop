@@ -162,4 +162,52 @@ public class CoreServicesTests
         Assert.Equal("sysupgrade -n '/tmp/fw.bin'", RouterDeployService.BuildSysupgradeCommand("/tmp/fw.bin", new SysupgradeOptions(KeepConfig: false)));
         Assert.Equal("sysupgrade -n -F '/tmp/fw.bin'", RouterDeployService.BuildSysupgradeCommand("/tmp/fw.bin", new SysupgradeOptions(KeepConfig: false, ForceFlash: true)));
     }
+
+    [Fact]
+    public void SettingsStore_DefaultsToProgramConfigDirAndSupportsCustomRelocation()
+    {
+        var customDir = Path.Combine(AppContext.BaseDirectory, ".test-tmp", $"owbm-custom-cfg-{Guid.NewGuid():N}");
+        var prevEnv = Environment.GetEnvironmentVariable("OWBM_DATA_DIR");
+        try
+        {
+            Environment.SetEnvironmentVariable("OWBM_DATA_DIR", null);
+            AppSettings.SaveCustomDataDirectoryPointer(null);
+            AppSettings.ResetResolvedDataDirectoryCache();
+
+            // Default must resolve inside program install directory `config`
+            var expectedDefault = AppSettings.GetProgramConfigDirectory();
+            Assert.Equal(expectedDefault, AppSettings.GetDefaultDataDirectory(), ignoreCase: true);
+
+            // Relocate to custom directory and verify pointer + file persistence
+            var store = new SettingsStore();
+            var cfg = store.Load();
+            store.RelocateDataDirectory(customDir, persistPointer: true);
+            cfg.Theme = ThemePreference.Light;
+            store.Save(cfg);
+
+            Assert.Equal(Path.GetFullPath(customDir), store.DataDirectory, ignoreCase: true);
+            Assert.True(File.Exists(Path.Combine(customDir, "settings.json")));
+            Assert.Equal(Path.GetFullPath(customDir), AppSettings.ReadCustomDataDirectoryPointer(), ignoreCase: true);
+
+            // Fresh resolution picks up the custom pointer
+            AppSettings.ResetResolvedDataDirectoryCache();
+            Assert.Equal(Path.GetFullPath(customDir), AppSettings.GetDefaultDataDirectory(), ignoreCase: true);
+
+            // Resetting back to default clears pointer cleanly
+            store.RelocateDataDirectory(expectedDefault, persistPointer: true);
+            Assert.Null(AppSettings.ReadCustomDataDirectoryPointer());
+        }
+        finally
+        {
+            AppSettings.SaveCustomDataDirectoryPointer(null);
+            AppSettings.ResetResolvedDataDirectoryCache();
+            Environment.SetEnvironmentVariable("OWBM_DATA_DIR", prevEnv);
+            if (Directory.Exists(customDir)) Directory.Delete(customDir, true);
+            var testCfgDir = AppSettings.GetProgramConfigDirectory();
+            if (Directory.Exists(testCfgDir))
+            {
+                try { Directory.Delete(testCfgDir, true); } catch { }
+            }
+        }
+    }
 }

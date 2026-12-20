@@ -648,7 +648,7 @@ public sealed class RouterDeployService
 
     private static SshClient CreateSshClient(RouterProfile router) => new(BuildConnectionInfo(router));
     private static SftpClient CreateSftpClient(RouterProfile router) => new(BuildConnectionInfo(router));
-    private static ScpClient CreateScpClient(RouterProfile router) => new(BuildConnectionInfo(router));
+    private static ScpClient CreateScpClient(RouterProfile router) => new(BuildConnectionInfo(router), RemotePathTransformation.ShellQuote);
 
     private static string RunCommandOutput(SshClient ssh, string command)
     {

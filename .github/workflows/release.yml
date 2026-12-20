@@ -1,0 +1,100 @@
+name: Release Windows Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 11 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Determine release version
+        id: meta
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "${{ github.event.inputs.tag }}"
+          } else {
+            "${{ github.ref_name }}"
+          }
+          $ver = $tag.TrimStart('v')
+          if ($ver -notmatch '^\d+\.\d+\.\d+') { $ver = '1.0.0' }
+          echo "tag=$tag" >> $env:GITHUB_OUTPUT
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Build & Run Unit Tests
+        shell: pwsh
+        run: |
+          dotnet build OwbmDesktop.slnx -c Release -p:Version=${{ steps.meta.outputs.version }}
+          dotnet exec tests/Owbm.Protocol.Tests/bin/Release/net11.0/Owbm.Protocol.Tests.dll
+          dotnet exec tests/Owbm.Core.Tests/bin/Release/net11.0/Owbm.Core.Tests.dll
+
+      - name: Publish Standalone & Framework-Dependent Artifacts
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $ver = "${{ steps.meta.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          # 1. Single-file self-contained win-x64 exe (with embedded app.ico)
+          dotnet publish src/Owbm.Desktop/Owbm.Desktop.csproj -c Release -r win-x64 --self-contained true `
+            -p:UseAppHost=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=$ver -p:AssemblyVersion=$ver.0 -p:FileVersion=$ver.0 -o publish/self-contained-win-x64
+          Copy-Item publish/self-contained-win-x64/owbm-desktop.exe "dist/owbm-desktop-$tag-win-x64-standalone.exe"
+
+          # 2. Framework-dependent lightweight zip
+          dotnet publish src/Owbm.Desktop/Owbm.Desktop.csproj -c Release -r win-x64 --self-contained false `
+            -p:UseAppHost=true -p:Version=$ver -p:AssemblyVersion=$ver.0 -p:FileVersion=$ver.0 -o publish/framework-dependent-win-x64
+          Compress-Archive -Path publish/framework-dependent-win-x64/* -DestinationPath "dist/owbm-desktop-$tag-win-x64-framework-dependent.zip" -Force
+
+          # 3. SHA256SUMS.txt
+          Get-ChildItem dist | Sort-Object Name | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$h  $($_.Name)"
+          } | Set-Content -Path dist/SHA256SUMS.txt -Encoding UTF8
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: "owbm-desktop ${{ steps.meta.outputs.tag }}"
+          generate_release_notes: true
+          body: |
+            ## owbm-desktop ${{ steps.meta.outputs.tag }}
+
+            OpenWrt 构建管理器（`owbm`）Windows 桌面客户端首个正式发行版。
+            配套 WSL / Linux 服务端仓库：[kcro227/OpenWRT-Builder](https://github.com/kcro227/OpenWRT-Builder)（分支 `rust`）。
+
+            ### 下载说明
+            - **`owbm-desktop-${{ steps.meta.outputs.tag }}-win-x64-standalone.exe`**（推荐）：单文件自包含独立版，内置 .NET 运行时与应用图标，放到任意普通目录双击即可运行。
+            - **`owbm-desktop-${{ steps.meta.outputs.tag }}-win-x64-framework-dependent.zip`**：轻量框架依赖版（需已安装 .NET 11 Desktop Runtime）。
+            - **`SHA256SUMS.txt`**：发布产物 SHA256 校验清单。
+
+            ### 核心功能亮点
+            - **VS Code 经典双栏工作台**：碳黑深灰/浅色双主题、固定 48px 活动栏、可拖动调宽与吸附折叠主侧栏、双击还原默认、各页宽度自动持久化，支持 `Ctrl+K` 全局命令面板与 `Ctrl+E` 110+ 平台管理浮窗。
+            - **Kconfig 配置工作室**：VS Code 文件树样式（连续 1px 缩进参考线、开合文件夹与配置文件图标）、去点引导符结构化列表、语义三态胶囊开关、依赖检查器与切换平台后后台自动重解析。
+            - **全屏实时任务输出 & 多标签 WSL PTY 终端**：ANSI 彩色输出、默认自动换行、本地零残留日志归档与完整交互式终端。
+            - **便携配置目录与自动连接**：配置与日志默认保存在程序安装目录 `config\` 文件夹，支持在「系统设置」中自定义目录路径并即时迁移；支持本机 WSL 自动拉起 `owbmd` 与远端 Linux 构建机。
+            - **Windows 直连路由器安全部署**：DPAPI 加密凭据、SFTP → SCP → 通用 SSH 管道（`cat`）三层自动回退上传（完美兼容 Dropbear）、远端 `sha256sum` 强校验、切换固件防误刷重置、`sysupgrade -T` 干跑测试与重启自动探活通知。
+          files: |
+            dist/owbm-desktop-${{ steps.meta.outputs.tag }}-win-x64-standalone.exe
+            dist/owbm-desktop-${{ steps.meta.outputs.tag }}-win-x64-framework-dependent.zip
+            dist/SHA256SUMS.txt

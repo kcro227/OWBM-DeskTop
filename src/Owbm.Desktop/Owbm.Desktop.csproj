@@ -8,6 +8,7 @@
          publish.ps1 explicitly passes -p:UseAppHost=true when producing standalone .exe builds. -->
     <UseAppHost Condition="'$(UseAppHost)' == ''">false</UseAppHost>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>

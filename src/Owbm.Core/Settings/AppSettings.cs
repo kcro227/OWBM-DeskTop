@@ -111,7 +111,111 @@ public sealed class AppSettings
     public bool EnableToastNotifications { get; set; } = true;
     public bool AutoSyncAndPruneCliLogs { get; set; } = true;
 
+    private const string DataDirPointerFileName = "owbm-data-dir.txt";
     private static string? _resolvedDataDir;
+
+    /// <summary>
+    /// Default portable config directory located inside the program's installation folder.
+    /// </summary>
+    public static string GetProgramConfigDirectory()
+        => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "config"));
+
+    private static string GetLocalAppDataPointerFile()
+    {
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return string.IsNullOrWhiteSpace(localAppData)
+            ? Path.Combine(Path.GetTempPath(), "owbm-desktop", DataDirPointerFileName)
+            : Path.Combine(localAppData, "owbm-desktop", DataDirPointerFileName);
+    }
+
+    public static string? ReadCustomDataDirectoryPointer()
+    {
+        string[] pointerFiles =
+        [
+            Path.Combine(AppContext.BaseDirectory, DataDirPointerFileName),
+            GetLocalAppDataPointerFile()
+        ];
+
+        foreach (var pf in pointerFiles)
+        {
+            try
+            {
+                if (!File.Exists(pf)) continue;
+                var raw = File.ReadAllText(pf).Trim();
+                if (!string.IsNullOrWhiteSpace(raw))
+                    return Path.GetFullPath(raw);
+            }
+            catch
+            {
+                // Ignore unreadable pointer files
+            }
+        }
+        return null;
+    }
+
+    public static void SaveCustomDataDirectoryPointer(string? customDir)
+    {
+        string appPointer = Path.Combine(AppContext.BaseDirectory, DataDirPointerFileName);
+        string fallbackPointer = GetLocalAppDataPointerFile();
+        string defaultDir = GetProgramConfigDirectory();
+
+        bool isDefault = string.IsNullOrWhiteSpace(customDir)
+            || string.Equals(NormalizeDir(customDir), NormalizeDir(defaultDir), StringComparison.OrdinalIgnoreCase);
+
+        if (isDefault)
+        {
+            try { if (File.Exists(appPointer)) File.Delete(appPointer); } catch { }
+            try { if (File.Exists(fallbackPointer)) File.Delete(fallbackPointer); } catch { }
+            return;
+        }
+
+        string fullPath = Path.GetFullPath(customDir!.Trim());
+        try
+        {
+            File.WriteAllText(appPointer, fullPath);
+            // Keep fallback clean if portable pointer succeeded
+            try { if (File.Exists(fallbackPointer)) File.Delete(fallbackPointer); } catch { }
+            return;
+        }
+        catch
+        {
+            // Program install folder may be read-only (e.g. Program Files); store pointer in LocalAppData
+        }
+
+        var fallbackDir = Path.GetDirectoryName(fallbackPointer);
+        if (!string.IsNullOrWhiteSpace(fallbackDir))
+            Directory.CreateDirectory(fallbackDir);
+        File.WriteAllText(fallbackPointer, fullPath);
+    }
+
+    public static bool TryVerifyWritableDirectory(string dir)
+    {
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var probe = Path.Combine(dir, $".write-probe-{Guid.NewGuid():N}");
+            File.WriteAllText(probe, "ok");
+            File.Delete(probe);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal static void SetResolvedDataDirectory(string dir)
+    {
+        _resolvedDataDir = Path.GetFullPath(dir);
+    }
+
+    public static void ResetResolvedDataDirectoryCache()
+    {
+        _resolvedDataDir = null;
+    }
+
+    private static string NormalizeDir(string path)
+        => Path.GetFullPath(path.Trim()).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
 
     public static string GetDefaultDataDirectory()
     {
@@ -119,35 +223,40 @@ public sealed class AppSettings
             return _resolvedDataDir;
 
         var candidates = new List<string>();
+
+        // 1. Explicit environment override (CLI / tests)
         var envOverride = Environment.GetEnvironmentVariable("OWBM_DATA_DIR");
         if (!string.IsNullOrWhiteSpace(envOverride))
             candidates.Add(envOverride.Trim());
 
+        // 2. User-configured custom config folder pointer (portable or LocalAppData)
+        if (string.IsNullOrWhiteSpace(envOverride))
+        {
+            var customPointer = ReadCustomDataDirectoryPointer();
+            if (!string.IsNullOrWhiteSpace(customPointer))
+                candidates.Add(customPointer);
+        }
+
+        // 3. Default: `config` folder inside the program's installation directory
+        candidates.Add(GetProgramConfigDirectory());
+
+        // 4. Fallbacks when install directory is read-only (e.g., C:\Program Files)
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if (!string.IsNullOrWhiteSpace(localAppData))
             candidates.Add(Path.Combine(localAppData, "owbm-desktop"));
 
-        candidates.Add(Path.Combine(AppContext.BaseDirectory, ".owbm-data"));
         candidates.Add(Path.Combine(Path.GetTempPath(), "owbm-desktop"));
 
         foreach (var dir in candidates)
         {
-            try
+            if (TryVerifyWritableDirectory(dir))
             {
-                Directory.CreateDirectory(dir);
-                var probe = Path.Combine(dir, ".write-probe");
-                File.WriteAllText(probe, "ok");
-                File.Delete(probe);
-                _resolvedDataDir = dir;
-                return dir;
-            }
-            catch
-            {
-                // Try next writable directory fallback
+                _resolvedDataDir = Path.GetFullPath(dir);
+                return _resolvedDataDir;
             }
         }
 
-        _resolvedDataDir = Path.Combine(AppContext.BaseDirectory, ".owbm-data");
+        _resolvedDataDir = GetProgramConfigDirectory();
         return _resolvedDataDir;
     }
 
@@ -194,17 +303,78 @@ public sealed class SettingsStore
         PropertyNameCaseInsensitive = true
     };
 
-    public string SettingsFilePath { get; }
+    private readonly bool _isExplicitFilePath;
+
+    public string SettingsFilePath { get; private set; }
+    public string DataDirectory => Path.GetDirectoryName(SettingsFilePath) ?? AppSettings.GetDefaultDataDirectory();
 
     public SettingsStore(string? filePath = null)
     {
-        SettingsFilePath = filePath ?? Path.Combine(AppSettings.GetDefaultDataDirectory(), "settings.json");
+        _isExplicitFilePath = !string.IsNullOrWhiteSpace(filePath);
+        SettingsFilePath = _isExplicitFilePath
+            ? Path.GetFullPath(filePath!)
+            : Path.Combine(AppSettings.GetDefaultDataDirectory(), "settings.json");
+    }
+
+    /// <summary>
+    /// Relocates the active config directory (settings.json) to a custom path (or back to the
+    /// default program install `config` folder) and persists the pointer for subsequent launches.
+    /// </summary>
+    public void RelocateDataDirectory(string targetDirectory, bool persistPointer = true)
+    {
+        string fullDir = Path.GetFullPath(
+            string.IsNullOrWhiteSpace(targetDirectory)
+                ? AppSettings.GetProgramConfigDirectory()
+                : targetDirectory.Trim());
+
+        if (!AppSettings.TryVerifyWritableDirectory(fullDir))
+            throw new IOException($"无法写入目标配置目录：{fullDir}（请检查路径或写入权限）");
+
+        SettingsFilePath = Path.Combine(fullDir, "settings.json");
+        if (!_isExplicitFilePath)
+        {
+            AppSettings.SetResolvedDataDirectory(fullDir);
+            if (persistPointer && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OWBM_DATA_DIR")))
+            {
+                AppSettings.SaveCustomDataDirectoryPointer(fullDir);
+            }
+        }
+    }
+
+    private void TryMigrateLegacySettingsIfNeeded()
+    {
+        if (_isExplicitFilePath || File.Exists(SettingsFilePath))
+            return;
+        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OWBM_DATA_DIR")))
+            return;
+        if (!string.IsNullOrWhiteSpace(AppSettings.ReadCustomDataDirectoryPointer()))
+            return;
+
+        try
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (string.IsNullOrWhiteSpace(localAppData)) return;
+            var legacyFile = Path.Combine(localAppData, "owbm-desktop", "settings.json");
+            if (!File.Exists(legacyFile)) return;
+            if (string.Equals(Path.GetFullPath(legacyFile), Path.GetFullPath(SettingsFilePath), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            var dir = Path.GetDirectoryName(SettingsFilePath);
+            if (!string.IsNullOrWhiteSpace(dir))
+                Directory.CreateDirectory(dir);
+            File.Copy(legacyFile, SettingsFilePath, overwrite: false);
+        }
+        catch
+        {
+            // Migration is best-effort; never block startup
+        }
     }
 
     public AppSettings Load()
     {
         try
         {
+            TryMigrateLegacySettingsIfNeeded();
             if (File.Exists(SettingsFilePath))
             {
                 var raw = File.ReadAllText(SettingsFilePath);

@@ -67,6 +67,7 @@ public partial class MainWindowViewModel : ObservableObject
     public event Action<ThemePreference>? ThemeChanged;
     public event Action<string>? TrayStatusChanged;
     public Func<string, string, Task<bool>>? RequestConfirmAsync { get; set; }
+    public Func<string, string?, Task<string?>>? RequestPickFolderAsync { get; set; }
 
     // Child ViewModels
     public KconfigViewModel Kconfig { get; }
@@ -461,6 +462,7 @@ public partial class MainWindowViewModel : ObservableObject
     // Settings Form Fields
     [ObservableProperty] private int _selectedCloseBehaviorIndex;
     [ObservableProperty] private int _selectedThemeIndex;
+    [ObservableProperty] private string _settingsConfigDirectory = string.Empty;
     [ObservableProperty] private string _settingsLogsDirectory = string.Empty;
     [ObservableProperty] private int _settingsIdleTimeoutMinutes = 5;
     [ObservableProperty] private bool _settingsEnableToast = true;
@@ -523,6 +525,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         _downloadArgsInput = Settings.DefaultDownloadArgs;
         _compileArgsInput = Settings.DefaultMakeArgs;
+        _settingsConfigDirectory = _settingsStore.DataDirectory;
         _settingsLogsDirectory = Settings.LogsDirectory;
         _settingsIdleTimeoutMinutes = (int)Math.Max(0, (_selectedProfile?.IdleTimeoutSeconds ?? 300) / 60);
         _settingsEnableToast = Settings.EnableToastNotifications;
@@ -1264,6 +1267,47 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void OpenConfigDirectory()
+    {
+        string dir = string.IsNullOrWhiteSpace(SettingsConfigDirectory)
+            ? _settingsStore.DataDirectory
+            : SettingsConfigDirectory.Trim();
+        try
+        {
+            Directory.CreateDirectory(dir);
+            WindowsShellHelper.OpenDirectoryInExplorer(dir);
+        }
+        catch (Exception ex)
+        {
+            SetBanner($"打开配置目录失败：{ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    public async Task BrowseConfigDirectoryAsync()
+    {
+        if (RequestPickFolderAsync is null) return;
+        var picked = await RequestPickFolderAsync("选择配置文件夹（用于存放 settings.json）", SettingsConfigDirectory);
+        if (!string.IsNullOrWhiteSpace(picked))
+            SettingsConfigDirectory = picked;
+    }
+
+    [RelayCommand]
+    public void ResetConfigDirectoryToDefault()
+    {
+        SettingsConfigDirectory = AppSettings.GetProgramConfigDirectory();
+    }
+
+    [RelayCommand]
+    public async Task BrowseLogsDirectoryAsync()
+    {
+        if (RequestPickFolderAsync is null) return;
+        var picked = await RequestPickFolderAsync("选择本地构建日志归档目录", SettingsLogsDirectory);
+        if (!string.IsNullOrWhiteSpace(picked))
+            SettingsLogsDirectory = picked;
+    }
+
+    [RelayCommand]
     public void OpenLocalLogsDirectory()
     {
         Directory.CreateDirectory(Settings.LogsDirectory);
@@ -1311,11 +1355,47 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     public async Task SaveSettingsAsync()
     {
+        string oldConfigDir = _settingsStore.DataDirectory;
+        string oldDefaultLogsDir = Path.Combine(oldConfigDir, "logs");
+        string desiredConfigDir = string.IsNullOrWhiteSpace(SettingsConfigDirectory)
+            ? AppSettings.GetProgramConfigDirectory()
+            : SettingsConfigDirectory.Trim();
+
+        bool configDirRelocated = false;
+        if (!string.Equals(
+                Path.GetFullPath(oldConfigDir).TrimEnd('\\', '/'),
+                Path.GetFullPath(desiredConfigDir).TrimEnd('\\', '/'),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                _settingsStore.RelocateDataDirectory(desiredConfigDir);
+                SettingsConfigDirectory = _settingsStore.DataDirectory;
+                configDirRelocated = true;
+
+                // If logs were still under the previous default config\logs, follow the new config directory automatically
+                if (string.IsNullOrWhiteSpace(SettingsLogsDirectory)
+                    || string.Equals(
+                        Path.GetFullPath(SettingsLogsDirectory.Trim()).TrimEnd('\\', '/'),
+                        Path.GetFullPath(oldDefaultLogsDir).TrimEnd('\\', '/'),
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    SettingsLogsDirectory = Path.Combine(_settingsStore.DataDirectory, "logs");
+                }
+            }
+            catch (Exception ex)
+            {
+                SetErrorBanner("切换配置文件夹失败", ex.Message);
+                return;
+            }
+        }
+
         Settings.CloseBehavior = (CloseBehavior)Math.Clamp(SelectedCloseBehaviorIndex, 0, 3);
         Settings.Theme = (ThemePreference)Math.Clamp(SelectedThemeIndex, 0, 2);
         Settings.LogsDirectory = string.IsNullOrWhiteSpace(SettingsLogsDirectory)
             ? AppSettings.GetDefaultLogsDirectory()
             : SettingsLogsDirectory.Trim();
+        SettingsLogsDirectory = Settings.LogsDirectory;
         Settings.EnableToastNotifications = SettingsEnableToast;
         Settings.AutoSyncAndPruneCliLogs = SettingsAutoSyncCliLogs;
         Settings.DefaultDownloadArgs = DownloadArgsInput;
@@ -1340,6 +1420,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         _logArchive.UpdateBaseDirectory(Settings.LogsDirectory);
         _settingsStore.Save(Settings);
+        ReloadArchivedRuns();
         ThemeChanged?.Invoke(Settings.Theme);
         OnPropertyChanged(nameof(IsDarkTheme));
         OnPropertyChanged(nameof(ThemeToggleLabel));
@@ -1353,7 +1434,9 @@ public partial class MainWindowViewModel : ObservableObject
             catch { }
         }
 
-        SetBanner("设置已保存并同步。");
+        SetBanner(configDirRelocated
+            ? $"已切换配置文件夹至 {_settingsStore.DataDirectory} 并保存全部设置。"
+            : "设置已保存并同步。");
     }
 
     [RelayCommand]

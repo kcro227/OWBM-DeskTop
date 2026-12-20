@@ -1369,8 +1369,8 @@
 
                                             <Border Classes="ide-flat-pane" Padding="14">
                                                 <StackPanel Spacing="10">
-                                                    <TextBlock Text="外观主题、本地归档与桌面集成" Classes="ide-section-label" />
-                                                    <Grid ColumnDefinitions="136,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                                                    <TextBlock Text="外观主题、配置路径与桌面集成" Classes="ide-section-label" />
+                                                    <Grid ColumnDefinitions="136,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
                                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="界面主题" Classes="ide-muted" VerticalAlignment="Center" />
                                                         <ComboBox Grid.Row="0" Grid.Column="1" SelectedIndex="{Binding SelectedThemeIndex}" Width="210" HorizontalAlignment="Left">
                                                             <ComboBoxItem Content="跟随 Windows 系统" />
@@ -1378,14 +1378,26 @@
                                                             <ComboBoxItem Content="碳黑深色模式（默认）" />
                                                         </ComboBox>
 
-                                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="本地日志归档目录" Classes="ide-muted" VerticalAlignment="Center" />
-                                                        <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="配置文件夹" Classes="ide-muted" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
+                                                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="5">
+                                                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding SettingsConfigDirectory}" PlaceholderText="默认位于程序安装目录\config" />
+                                                                <Button Grid.Column="1" Classes="ide-btn" Padding="8,5" Content="浏览…" Command="{Binding BrowseConfigDirectoryCommand}" />
+                                                                <Button Grid.Column="2" Classes="ide-btn" Padding="8,5" Content="打开" Command="{Binding OpenConfigDirectoryCommand}" />
+                                                                <Button Grid.Column="3" Classes="ide-ghost" Padding="7,5" Content="默认" ToolTip.Tip="还原为程序安装目录下的 config 文件夹" Command="{Binding ResetConfigDirectoryToDefaultCommand}" />
+                                                            </Grid>
+                                                            <TextBlock Text="默认在程序安装目录的 config 文件夹内；修改并点击「保存设置并同步」立即迁移并记住自定义路径。" Classes="ide-subtle" TextWrapping="Wrap" />
+                                                        </StackPanel>
+
+                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="本地日志归档目录" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
                                                             <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding SettingsLogsDirectory}" />
-                                                            <Button Grid.Column="1" Classes="ide-btn" Content="打开目录" Command="{Binding OpenLocalLogsDirectoryCommand}" />
+                                                            <Button Grid.Column="1" Classes="ide-btn" Padding="8,5" Content="浏览…" Command="{Binding BrowseLogsDirectoryCommand}" />
+                                                            <Button Grid.Column="2" Classes="ide-btn" Padding="8,5" Content="打开" Command="{Binding OpenLocalLogsDirectoryCommand}" />
                                                         </Grid>
 
-                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="桌面集成" Classes="ide-muted" VerticalAlignment="Top" Margin="0,4,0,0" />
-                                                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="桌面集成" Classes="ide-muted" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                                        <StackPanel Grid.Row="3" Grid.Column="1" Spacing="6">
                                                             <CheckBox Content="任务完成 / 失败时推送 Windows Toast 通知" FontSize="12" IsChecked="{Binding SettingsEnableToast}" />
                                                             <CheckBox Content="连接后自动拉取 CLI 日志到本地并清理 WSL 旧副本" FontSize="12" IsChecked="{Binding SettingsAutoSyncCliLogs}" />
                                                         </StackPanel>

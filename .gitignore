@@ -10,5 +10,7 @@ publish/
 TestResults/
 .test-tmp/
 .owbm-data/
+config/
+owbm-data-dir.txt
 owbm-desktop-crash.log
 *.DotSettings.user
