@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             x:Class="Owbm.Desktop.Views.RouterProfileSideBar"
+             x:DataType="vm:RouterDeployViewModel">
+    <Grid RowDefinitions="42,*">
+        <Border Grid.Row="0"
+                Background="{DynamicResource IdeChromeBgBrush}"
+                BorderBrush="{DynamicResource IdeBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,0,6,0">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="目标路由器配置" Classes="ide-section-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="新增路由器" Command="{Binding AddRouterProfileCommand}">
+                    <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="9" Margin="10,10,10,14">
+                <ComboBox ItemsSource="{Binding Routers}"
+                          SelectedItem="{Binding SelectedRouter}"
+                          HorizontalAlignment="Stretch" />
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="设备名称" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" Text="{Binding EditName}" PlaceholderText="主路由 (ciallo)" />
+                </StackPanel>
+
+                <Grid ColumnDefinitions="*,84" ColumnSpacing="8">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="局域网 IP" Classes="ide-subtle" />
+                        <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditHost}" PlaceholderText="192.168.110.1" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="SSH 端口" Classes="ide-subtle" />
+                        <NumericUpDown Minimum="1" Maximum="65535" Value="{Binding EditPort}" FormatString="0"
+                                       ShowButtonSpinner="False" FontFamily="{StaticResource MonoFont}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="SSH 用户名" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditUsername}" PlaceholderText="root" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="认证方式" Classes="ide-subtle" />
+                    <ComboBox SelectedIndex="{Binding EditAuthTypeIndex}" HorizontalAlignment="Stretch">
+                        <ComboBoxItem Content="密码认证 (Windows DPAPI)" />
+                        <ComboBoxItem Content="SSH 私钥文件认证" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding IsPrivateKeyAuth}">
+                    <TextBlock Text="私钥文件路径" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditPrivateKeyPath}" PlaceholderText="C:\Users\...\id_ed25519" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="密码 / 私钥口令（留空保持已保存凭据）" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" Text="{Binding EditSecretPlain}" PasswordChar="●" PlaceholderText="仅本地 DPAPI 加密，绝不传给 WSL" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="上传传输方式" Classes="ide-subtle" />
+                    <ComboBox SelectedIndex="{Binding EditUploadModeIndex}" HorizontalAlignment="Stretch">
+                        <ComboBoxItem Content="自动适配 (SFTP → SCP → SSH 管道)" />
+                        <ComboBoxItem Content="仅 SFTP (需 sftp-server)" />
+                        <ComboBoxItem Content="仅 SCP (OpenWrt Dropbear)" />
+                        <ComboBoxItem Content="通用 SSH 管道 (cat，最高兼容)" />
+                    </ComboBox>
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="预期板型关键词（防误刷校验）" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditExpectedBoard}" PlaceholderText="例如：netcore,n60-pro 或 x86" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                    <TextBlock Text="远端临时目录" Classes="ide-subtle" />
+                    <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditRemoteTmpDir}" PlaceholderText="/tmp" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                    <Button Classes="ide-primary" Content="保存配置" Command="{Binding SaveRouterProfileCommand}" />
+                    <Button Classes="ide-btn" Content="删除" Command="{Binding DeleteRouterProfileCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

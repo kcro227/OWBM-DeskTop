@@ -1,0 +1,11 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <x:String x:Key="AppTitle">owbm · OpenWrt 构建工作台</x:String>
+    <x:String x:Key="NavWorkbench">构建工作台</x:String>
+    <x:String x:Key="NavKconfig">配置菜单</x:String>
+    <x:String x:Key="NavExtensions">扩展与自动化</x:String>
+    <x:String x:Key="NavLogs">日志与产物</x:String>
+    <x:String x:Key="NavTerminal">终端与输出</x:String>
+    <x:String x:Key="NavDeploy">路由器部署</x:String>
+    <x:String x:Key="NavSettings">系统设置</x:String>
+</ResourceDictionary>

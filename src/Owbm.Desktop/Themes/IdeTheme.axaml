@@ -1,0 +1,1027 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ctrls="using:Owbm.Desktop.Controls">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ctrls:TreeLevelIndentConverter x:Key="TreeLevelIndent" IndentSize="14" />
+            <FontFamily x:Key="MonoFont">Cascadia Mono, JetBrains Mono, Consolas, Courier New, monospace</FontFamily>
+            <ResourceDictionary.ThemeDictionaries>
+                <!-- Carbon Neutral Charcoal + Glacier Blue (Cursor / Linear / VS Code Modern) -->
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="IdeCanvasBgBrush" Color="#111318" />
+                    <SolidColorBrush x:Key="IdeChromeBgBrush" Color="#14171E" />
+                    <SolidColorBrush x:Key="IdePanelBgBrush" Color="#181C24" />
+                    <SolidColorBrush x:Key="IdeElevatedBgBrush" Color="#1D222D" />
+                    <SolidColorBrush x:Key="IdeSubtleBgBrush" Color="#202531" />
+                    <SolidColorBrush x:Key="IdeHoverBgBrush" Color="#262C3A" />
+                    <SolidColorBrush x:Key="IdePressedBgBrush" Color="#1A1F2B" />
+                    <SolidColorBrush x:Key="IdeActiveBgBrush" Color="#232E42" />
+                    <SolidColorBrush x:Key="IdeSurfaceZeroBrush" Color="#00202531" />
+                    <SolidColorBrush x:Key="IdeHoverZeroBrush" Color="#00262C3A" />
+                    <SolidColorBrush x:Key="IdeAccentZeroBrush" Color="#003B82F6" />
+                    <SolidColorBrush x:Key="IdeDangerZeroBrush" Color="#00E81123" />
+                    <SolidColorBrush x:Key="IdeLogZeroBrush" Color="#00161D2B" />
+                    <SolidColorBrush x:Key="IdeBorderBrush" Color="#252B37" />
+                    <SolidColorBrush x:Key="IdeBorderStrongBrush" Color="#343C4E" />
+                    <SolidColorBrush x:Key="IdeTreeGuideBrush" Color="#262D3C" />
+                    <SolidColorBrush x:Key="IdeTextPrimaryBrush" Color="#EAF0F8" />
+                    <SolidColorBrush x:Key="IdeTextSecondaryBrush" Color="#B2BAC9" />
+                    <SolidColorBrush x:Key="IdeTextMutedBrush" Color="#8791A6" />
+                    <SolidColorBrush x:Key="IdeAccentBrush" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="IdeAccentHoverBrush" Color="#5091FA" />
+                    <SolidColorBrush x:Key="IdeAccentTextBrush" Color="#60A5FA" />
+                    <SolidColorBrush x:Key="IdeAccentTintBrush" Color="#243B82F6" />
+                    <SolidColorBrush x:Key="IdeSuccessBrush" Color="#22C55E" />
+                    <SolidColorBrush x:Key="IdeSuccessTintBrush" Color="#2222C55E" />
+                    <SolidColorBrush x:Key="IdeSuccessTextBrush" Color="#4ADE80" />
+                    <SolidColorBrush x:Key="IdeWarningBrush" Color="#F59E0B" />
+                    <SolidColorBrush x:Key="IdeWarningTintBrush" Color="#26F59E0B" />
+                    <SolidColorBrush x:Key="IdeWarningTextBrush" Color="#FBBF24" />
+                    <SolidColorBrush x:Key="IdeDangerBrush" Color="#EF4444" />
+                    <SolidColorBrush x:Key="IdeDangerTintBrush" Color="#26EF4444" />
+                    <SolidColorBrush x:Key="IdeDangerTextBrush" Color="#F87171" />
+                    <SolidColorBrush x:Key="IdeInfoBrush" Color="#38BDF8" />
+                    <SolidColorBrush x:Key="IdeInfoTintBrush" Color="#2238BDF8" />
+                    <SolidColorBrush x:Key="IdeBackdropBrush" Color="#AD090B10" />
+                    <SolidColorBrush x:Key="IdeTerminalBgBrush" Color="#0E1015" />
+                    <SolidColorBrush x:Key="IdeTerminalHeaderBgBrush" Color="#141820" />
+                    <SolidColorBrush x:Key="IdeHighlightBgBrush" Color="#663B82F6" />
+                    <SolidColorBrush x:Key="IdeHighlightFgBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="IdeKbdBgBrush" Color="#1E232E" />
+                </ResourceDictionary>
+
+                <!-- Refined Light Theme Counterpart -->
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="IdeCanvasBgBrush" Color="#F4F6FA" />
+                    <SolidColorBrush x:Key="IdeChromeBgBrush" Color="#ECEFF5" />
+                    <SolidColorBrush x:Key="IdePanelBgBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="IdeElevatedBgBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="IdeSubtleBgBrush" Color="#EEF1F7" />
+                    <SolidColorBrush x:Key="IdeHoverBgBrush" Color="#E3E8F2" />
+                    <SolidColorBrush x:Key="IdePressedBgBrush" Color="#D6DFEE" />
+                    <SolidColorBrush x:Key="IdeActiveBgBrush" Color="#E1EBFE" />
+                    <SolidColorBrush x:Key="IdeSurfaceZeroBrush" Color="#00EEF1F7" />
+                    <SolidColorBrush x:Key="IdeHoverZeroBrush" Color="#00E3E8F2" />
+                    <SolidColorBrush x:Key="IdeAccentZeroBrush" Color="#002563EB" />
+                    <SolidColorBrush x:Key="IdeDangerZeroBrush" Color="#00E81123" />
+                    <SolidColorBrush x:Key="IdeLogZeroBrush" Color="#00161D2B" />
+                    <SolidColorBrush x:Key="IdeBorderBrush" Color="#DCE1EC" />
+                    <SolidColorBrush x:Key="IdeBorderStrongBrush" Color="#C2CADB" />
+                    <SolidColorBrush x:Key="IdeTreeGuideBrush" Color="#D4DBE8" />
+                    <SolidColorBrush x:Key="IdeTextPrimaryBrush" Color="#151A25" />
+                    <SolidColorBrush x:Key="IdeTextSecondaryBrush" Color="#4A5568" />
+                    <SolidColorBrush x:Key="IdeTextMutedBrush" Color="#768096" />
+                    <SolidColorBrush x:Key="IdeAccentBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="IdeAccentHoverBrush" Color="#1D4ED8" />
+                    <SolidColorBrush x:Key="IdeAccentTextBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="IdeAccentTintBrush" Color="#1A2563EB" />
+                    <SolidColorBrush x:Key="IdeSuccessBrush" Color="#16A34A" />
+                    <SolidColorBrush x:Key="IdeSuccessTintBrush" Color="#1A16A34A" />
+                    <SolidColorBrush x:Key="IdeSuccessTextBrush" Color="#15803D" />
+                    <SolidColorBrush x:Key="IdeWarningBrush" Color="#D97706" />
+                    <SolidColorBrush x:Key="IdeWarningTintBrush" Color="#20D97706" />
+                    <SolidColorBrush x:Key="IdeWarningTextBrush" Color="#B45309" />
+                    <SolidColorBrush x:Key="IdeDangerBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="IdeDangerTintBrush" Color="#1CDC2626" />
+                    <SolidColorBrush x:Key="IdeDangerTextBrush" Color="#B91C1C" />
+                    <SolidColorBrush x:Key="IdeInfoBrush" Color="#0284C7" />
+                    <SolidColorBrush x:Key="IdeInfoTintBrush" Color="#1A0284C7" />
+                    <SolidColorBrush x:Key="IdeBackdropBrush" Color="#660F172A" />
+                    <SolidColorBrush x:Key="IdeTerminalBgBrush" Color="#0E1015" />
+                    <SolidColorBrush x:Key="IdeTerminalHeaderBgBrush" Color="#161A23" />
+                    <SolidColorBrush x:Key="IdeHighlightBgBrush" Color="#55F59E0B" />
+                    <SolidColorBrush x:Key="IdeHighlightFgBrush" Color="#111318" />
+                    <SolidColorBrush x:Key="IdeKbdBgBrush" Color="#E6EAF2" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <!-- Pure Single-Layer IDE Button Template (Eliminates FluentAvalonia White Hover Flash & Double-Layer Flicker) -->
+            <ControlTemplate x:Key="IdeCleanButtonTemplate" TargetType="Button">
+                <Border Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <Border.Transitions>
+                        <Transitions>
+                            <BrushTransition Property="Background" Duration="0:0:0.12" />
+                            <BrushTransition Property="BorderBrush" Duration="0:0:0.12" />
+                        </Transitions>
+                    </Border.Transitions>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      RecognizesAccessKey="False" />
+                </Border>
+            </ControlTemplate>
+
+            <!-- Pure VS Code Explorer Bare Chevron ToggleButton (Zero Box/Pill, Crisp Codicon Weight, Smooth 90deg Rotation) -->
+            <ControlTemplate x:Key="IdeTreeChevronTemplate" TargetType="ToggleButton">
+                <Border Width="16"
+                        Height="24"
+                        Background="Transparent">
+                    <Path x:Name="PART_ChevronGlyph"
+                          Width="10"
+                          Height="10"
+                          Stretch="Uniform"
+                          Data="{StaticResource IconChevronRight}"
+                          Stroke="{TemplateBinding Foreground}"
+                          StrokeThickness="1.5"
+                          StrokeLineCap="Round"
+                          StrokeJoin="Round"
+                          Fill="Transparent"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center"
+                          RenderTransform="rotate(0deg)"
+                          RenderTransformOrigin="50%,50%">
+                        <Path.Transitions>
+                            <Transitions>
+                                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12" />
+                            </Transitions>
+                        </Path.Transitions>
+                    </Path>
+                </Border>
+            </ControlTemplate>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <!-- Linear Vector Icon System -->
+    <Style Selector="Path.ide-icon">
+        <Setter Property="Width" Value="15" />
+        <Setter Property="Height" Value="15" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="StrokeThickness" Value="1.65" />
+        <Setter Property="StrokeLineCap" Value="Round" />
+        <Setter Property="StrokeJoin" Value="Round" />
+        <Setter Property="Fill" Value="Transparent" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Path.ide-icon.sm">
+        <Setter Property="Width" Value="13" />
+        <Setter Property="Height" Value="13" />
+        <Setter Property="StrokeThickness" Value="1.6" />
+    </Style>
+    <Style Selector="Path.ide-icon.xs">
+        <Setter Property="Width" Value="11" />
+        <Setter Property="Height" Value="11" />
+        <Setter Property="StrokeThickness" Value="1.7" />
+    </Style>
+    <Style Selector="Path.ide-icon.primary">
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Path.ide-icon.accent">
+        <Setter Property="Stroke" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+    <Style Selector="Path.ide-icon.on-accent">
+        <Setter Property="Stroke" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Path.ide-icon.success">
+        <Setter Property="Stroke" Value="{DynamicResource IdeSuccessTextBrush}" />
+    </Style>
+    <Style Selector="Path.ide-icon.warning">
+        <Setter Property="Stroke" Value="{DynamicResource IdeWarningTextBrush}" />
+    </Style>
+    <Style Selector="Path.ide-icon.danger">
+        <Setter Property="Stroke" Value="{DynamicResource IdeDangerTextBrush}" />
+    </Style>
+
+    <!-- Typography -->
+    <Style Selector="TextBlock.ide-page-title">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="TextBlock.ide-section-label">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextMutedBrush}" />
+        <Setter Property="LetterSpacing" Value="0.4" />
+    </Style>
+    <Style Selector="TextBlock.ide-card-title">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.ide-muted">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+    </Style>
+    <Style Selector="TextBlock.ide-subtle">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextMutedBrush}" />
+    </Style>
+    <Style Selector="TextBlock.ide-mono">
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBlock.ide-mono-sm">
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+
+    <!-- Surfaces & Containers -->
+    <Style Selector="Border.ide-panel">
+        <Setter Property="Background" Value="{DynamicResource IdePanelBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="Border.ide-flat-pane">
+        <Setter Property="Background" Value="{DynamicResource IdePanelBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+    </Style>
+    <Style Selector="Border.ide-header-bar">
+        <Setter Property="Height" Value="42" />
+        <Setter Property="Background" Value="{DynamicResource IdeChromeBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="14,0" />
+    </Style>
+    <Style Selector="Border.ide-modal">
+        <Setter Property="Background" Value="{DynamicResource IdeElevatedBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BoxShadow" Value="0 18 48 0 #99000000" />
+    </Style>
+    <Style Selector="Border.ide-kbd">
+        <Setter Property="Background" Value="{DynamicResource IdeKbdBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="3" />
+        <Setter Property="Padding" Value="5,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Semantic Pill Badges (No crude [text] brackets) -->
+    <Style Selector="Border.ide-badge">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.ide-badge-accent">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.ide-badge-success">
+        <Setter Property="Background" Value="{DynamicResource IdeSuccessTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeSuccessBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.ide-badge-warning">
+        <Setter Property="Background" Value="{DynamicResource IdeWarningTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeWarningBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.ide-badge-danger">
+        <Setter Property="Background" Value="{DynamicResource IdeDangerTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeDangerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,1" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <!-- Compact IDE Buttons (Pure Single-Layer Template, RGB-Matched Zero-Alpha, Zero White Flash) -->
+    <Style Selector="Button.ide-btn">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-btn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+    </Style>
+    <Style Selector="Button.ide-btn:pressed">
+        <Setter Property="Background" Value="{DynamicResource IdePressedBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-btn:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+
+    <Style Selector="Button.ide-primary">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="11,5" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-primary:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentHoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentHoverBrush}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.ide-primary:pressed">
+        <Setter Property="Background" Value="#2563EB" />
+    </Style>
+    <Style Selector="Button.ide-primary:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.ide-primary Path.ide-icon">
+        <Setter Property="Stroke" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.ide-danger">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeDangerBrush}" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeDangerBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="11,5" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-danger:pointerover">
+        <Setter Property="Background" Value="#DC2626" />
+        <Setter Property="BorderBrush" Value="#DC2626" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+    </Style>
+    <Style Selector="Button.ide-danger:disabled">
+        <Setter Property="Opacity" Value="0.45" />
+    </Style>
+    <Style Selector="Button.ide-danger Path.ide-icon">
+        <Setter Property="Stroke" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.ide-ghost">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="7,4" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-ghost:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-ghost:pressed">
+        <Setter Property="Background" Value="{DynamicResource IdePressedBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-ghost:pointerover Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.ide-toggle">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-toggle:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-toggle.active">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeAccentTextBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ide-toggle.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.ide-toggle.active Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+
+    <!-- Titlebar & Statusbar Controls (Single-Layer, Zero White Flash) -->
+    <Style Selector="Button.ide-caption">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Width" Value="44" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Background" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.ide-caption:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-caption-close">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Height" Value="38" />
+        <Setter Property="Background" Value="{DynamicResource IdeDangerZeroBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeDangerZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.ide-caption-close:pointerover">
+        <Setter Property="Background" Value="#E81123" />
+    </Style>
+    <Style Selector="Button.ide-caption-close:pointerover Path.ide-icon">
+        <Setter Property="Stroke" Value="#FFFFFF" />
+    </Style>
+
+    <Style Selector="Button.ide-statusbar-btn">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeHoverZeroBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="7,0" />
+        <Setter Property="Height" Value="26" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-statusbar-btn:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+
+    <!-- Left Sidebar Nav Buttons (Single-Layer, RGB-Matched Zero-Alpha, Smooth & Flicker-Free) -->
+    <Style Selector="Button.ide-nav">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Height" Value="34" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-nav:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-nav:pressed">
+        <Setter Property="Background" Value="{DynamicResource IdePressedBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-nav:pointerover Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-nav.active">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ide-nav.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-nav.active Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+
+    <!-- VS Code 48px Activity Bar Icon Buttons (Pure Single-Layer, Zero White Flash) -->
+    <Style Selector="Button.ide-activity">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Width" Value="48" />
+        <Setter Property="Height" Value="44" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-activity Path.ide-icon">
+        <Setter Property="Width" Value="19" />
+        <Setter Property="Height" Value="19" />
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextMutedBrush}" />
+        <Setter Property="StrokeThickness" Value="1.65" />
+    </Style>
+    <Style Selector="Button.ide-activity:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-activity:pointerover Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-activity:pressed">
+        <Setter Property="Background" Value="{DynamicResource IdePressedBgBrush}" />
+    </Style>
+    <Style Selector="Button.ide-activity.active Path.ide-icon">
+        <Setter Property="Stroke" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-activity.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+    </Style>
+
+    <!-- VS Code 4px Invisible Sash with Glacier Blue Hover/Drag Glow -->
+    <Style Selector="Border.ide-sash-v">
+        <Setter Property="Width" Value="4" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeWestEast" />
+    </Style>
+    <Style Selector="Border.ide-sash-line">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="{DynamicResource IdeBorderBrush}" />
+    </Style>
+    <Style Selector="Border.ide-sash-v:pointerover Border.ide-sash-line">
+        <Setter Property="Width" Value="2" />
+        <Setter Property="Background" Value="{DynamicResource IdeAccentBrush}" />
+    </Style>
+    <Style Selector="Border.ide-sash-v.dragging Border.ide-sash-line">
+        <Setter Property="Width" Value="2" />
+        <Setter Property="Background" Value="{DynamicResource IdeAccentBrush}" />
+    </Style>
+
+    <!-- Flat Underline IDE Tabs -->
+    <Style Selector="Button.ide-tab">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,2" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="12,0" />
+        <Setter Property="Height" Value="42" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-tab:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.ide-tab.active">
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.ide-tab.active:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+    </Style>
+
+    <!-- Stage Stepper Node Button -->
+    <Style Selector="Button.ide-stage-node">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdePanelBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="11,9" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.ide-stage-node:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+    </Style>
+    <Style Selector="Button.ide-stage-node.active">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+    </Style>
+    <Style Selector="Button.ide-stage-node.active:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+    </Style>
+
+    <!-- Draggable 1px IDE GridSplitters -->
+    <Style Selector="GridSplitter.ide-splitter-v">
+        <Setter Property="Width" Value="5" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ResizeDirection" Value="Columns" />
+        <Setter Property="Cursor" Value="SizeWestEast" />
+    </Style>
+    <Style Selector="GridSplitter.ide-splitter-v:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+    </Style>
+    <Style Selector="GridSplitter.ide-splitter-h">
+        <Setter Property="Height" Value="5" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="ResizeDirection" Value="Rows" />
+        <Setter Property="Cursor" Value="SizeNorthSouth" />
+    </Style>
+    <Style Selector="GridSplitter.ide-splitter-h:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+    </Style>
+
+    <!-- Flicker-Free Single-Layer ListBox & TreeView (Zero Hit-Test Dead-Zone Gaps, Single Hover Layer, Smooth 120ms Transitions) -->
+    <Style Selector="ListBox.ide-list">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.ide-list > ListBoxItem">
+        <Setter Property="Background" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="10,6,8,6" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="Transparent" Padding="0,1">
+                    <Border x:Name="PART_RowSurface"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="5"
+                            Padding="{TemplateBinding Padding}">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.12" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <Grid ColumnDefinitions="Auto,*">
+                            <Border x:Name="PART_SelectBar"
+                                    Grid.Column="0"
+                                    Width="3"
+                                    Height="16"
+                                    Margin="-6,0,6,0"
+                                    CornerRadius="1.5"
+                                    Background="{DynamicResource IdeAccentBrush}"
+                                    Opacity="0"
+                                    VerticalAlignment="Center">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.14" />
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+                            <ContentPresenter Grid.Column="1"
+                                              Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Grid>
+                    </Border>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.ide-list > ListBoxItem:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.ide-list > ListBoxItem:selected">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.ide-list > ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+    </Style>
+    <Style Selector="ListBox.ide-list > ListBoxItem:selected /template/ Border#PART_SelectBar">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- VS Code File Explorer Style Multi-Level TreeView (Continuous 1px Indent Guides, Bare Rotating Chevrons, Full-Bleed Compact 24px Rows) -->
+    <Style Selector="TreeView.ide-tree">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem">
+        <Setter Property="Background" Value="{DynamicResource IdeSurfaceZeroBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="6,0,8,0" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <Border x:Name="PART_TreeRow"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="3"
+                            MinHeight="24"
+                            Cursor="Hand">
+                        <Border.Transitions>
+                            <Transitions>
+                                <BrushTransition Property="Background" Duration="0:0:0.10" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <Grid>
+                            <!-- Left-edge pinned accent bar (never floats mid-indent) -->
+                            <Border x:Name="PART_TreeSelectBar"
+                                    Width="2"
+                                    HorizontalAlignment="Left"
+                                    VerticalAlignment="Stretch"
+                                    CornerRadius="1"
+                                    Background="{DynamicResource IdeAccentBrush}"
+                                    Opacity="0">
+                                <Border.Transitions>
+                                    <Transitions>
+                                        <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                                    </Transitions>
+                                </Border.Transitions>
+                            </Border>
+
+                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="{TemplateBinding Padding}">
+                                <ctrls:TreeIndentGuidesControl Grid.Column="0"
+                                                               Level="{TemplateBinding Level}"
+                                                               IndentSize="16"
+                                                               GuideBrush="{DynamicResource IdeTreeGuideBrush}"
+                                                               VerticalAlignment="Stretch"
+                                                               IsHitTestVisible="False" />
+                                <ToggleButton x:Name="PART_IdeChevron"
+                                              Grid.Column="1"
+                                              Classes="ide-tree-chevron"
+                                              Focusable="False"
+                                              IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" />
+                                <ContentPresenter Grid.Column="2"
+                                                  Content="{TemplateBinding Header}"
+                                                  ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                                  HorizontalAlignment="Stretch"
+                                                  VerticalAlignment="Center" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ItemsPresenter x:Name="PART_ItemsPresenter"
+                                    IsVisible="{TemplateBinding IsExpanded}"
+                                    ItemsPanel="{TemplateBinding ItemsPanel}" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ToggleButton.ide-tree-chevron">
+        <Setter Property="Template" Value="{StaticResource IdeTreeChevronTemplate}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextMutedBrush}" />
+        <Setter Property="Width" Value="16" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="MinWidth" Value="16" />
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Margin" Value="0,0,2,0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="ToggleButton.ide-tree-chevron:pointerover">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.ide-tree-chevron:checked">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.ide-tree-chevron:checked:pointerover">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="ToggleButton.ide-tree-chevron:checked /template/ Path#PART_ChevronGlyph">
+        <Setter Property="RenderTransform" Value="rotate(90deg)" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem:empty /template/ ToggleButton#PART_IdeChevron">
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem /template/ Border#PART_TreeRow:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem /template/ Border#PART_TreeRow:pointerover ToggleButton#PART_IdeChevron">
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem:selected /template/ Border#PART_TreeRow">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem:selected /template/ Border#PART_TreeRow:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeActiveBgBrush}" />
+    </Style>
+    <Style Selector="TreeView.ide-tree TreeViewItem:selected /template/ Border#PART_TreeSelectBar">
+        <Setter Property="Opacity" Value="1" />
+    </Style>
+
+    <!-- Kconfig Semantic Tri-State Pill Buttons & Inspector Chips (Single-Layer, Zero White Flash) -->
+    <Style Selector="Button.kcfg-pill">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="MinWidth" Value="64" />
+        <Setter Property="Height" Value="24" />
+        <Setter Property="Padding" Value="8,0" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.y">
+        <Setter Property="Background" Value="{DynamicResource IdeSuccessTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeSuccessBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeSuccessTextBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.m">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.locked">
+        <Setter Property="Background" Value="{DynamicResource IdeWarningTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeWarningBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeWarningTextBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.scalar">
+        <Setter Property="Background" Value="#24C084FC" />
+        <Setter Property="BorderBrush" Value="#A855F7" />
+        <Setter Property="Foreground" Value="#D8B4FE" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.off">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextMutedBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-pill.off:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+
+    <Style Selector="Button.kcfg-chip">
+        <Setter Property="Template" Value="{StaticResource IdeCleanButtonTemplate}" />
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="7,3" />
+        <Setter Property="Margin" Value="0,0,5,5" />
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.kcfg-chip:pointerover">
+        <Setter Property="Background" Value="{DynamicResource IdeHoverBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-chip.warn">
+        <Setter Property="Background" Value="{DynamicResource IdeWarningTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeWarningBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeWarningTextBrush}" />
+    </Style>
+    <Style Selector="Button.kcfg-chip.accent">
+        <Setter Property="Background" Value="{DynamicResource IdeAccentTintBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource IdeAccentTextBrush}" />
+    </Style>
+
+    <Style Selector="TextBox.ide-input">
+        <Setter Property="Background" Value="{DynamicResource IdeCanvasBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="Padding" Value="8,5" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="NumericUpDown">
+        <Setter Property="Background" Value="{DynamicResource IdeCanvasBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="TextBox.ide-code-editor">
+        <Setter Property="Background" Value="{DynamicResource IdeTerminalBgBrush}" />
+        <Setter Property="Foreground" Value="#DCE3EE" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="5" />
+        <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Padding" Value="10,8" />
+    </Style>
+
+    <Style Selector="Button:disabled Path.ide-icon">
+        <Setter Property="Opacity" Value="0.28" />
+    </Style>
+    <Style Selector="Button.ide-ghost:disabled">
+        <Setter Property="Opacity" Value="0.3" />
+    </Style>
+
+    <!-- Compact Monospace Log Viewer (Flicker-Free Single-Layer, Realistic Terminal Density) -->
+    <Style Selector="ListBox.ide-log-viewer">
+        <Setter Property="Background" Value="{DynamicResource IdeTerminalBgBrush}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="8,6,8,16" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+    </Style>
+    <Style Selector="ListBox.ide-log-viewer > ListBoxItem">
+        <Setter Property="Background" Value="{DynamicResource IdeLogZeroBrush}" />
+        <Setter Property="MinHeight" Value="18" />
+        <Setter Property="Padding" Value="6,1.5" />
+        <Setter Property="Margin" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Background="{TemplateBinding Background}"
+                        CornerRadius="2"
+                        Padding="{TemplateBinding Padding}">
+                    <Border.Transitions>
+                        <Transitions>
+                            <BrushTransition Property="Background" Duration="0:0:0.09" />
+                        </Transitions>
+                    </Border.Transitions>
+                    <ContentPresenter Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalAlignment="Center" />
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ListBox.ide-log-viewer > ListBoxItem:pointerover">
+        <Setter Property="Background" Value="#161D2B" />
+    </Style>
+    <Style Selector="ListBox.ide-log-viewer > ListBoxItem:selected">
+        <Setter Property="Background" Value="#1E2B42" />
+    </Style>
+    <Style Selector="ListBox.ide-log-viewer > ListBoxItem:selected:pointerover">
+        <Setter Property="Background" Value="#21304A" />
+    </Style>
+
+    <!-- Legacy compatibility aliases so no view breaks mid-refactor -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource IdePanelBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
+    <Style Selector="Border.pill">
+        <Setter Property="Background" Value="{DynamicResource IdeSubtleBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource IdeBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="6,2" />
+    </Style>
+    <Style Selector="TextBlock.section-title">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.card-title">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="Foreground" Value="{DynamicResource IdeTextSecondaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+</Styles>

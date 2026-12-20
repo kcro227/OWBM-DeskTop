@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.log
+artifacts/
+publish/
+TestResults/
+.test-tmp/
+.owbm-data/
+owbm-desktop-crash.log
+*.DotSettings.user

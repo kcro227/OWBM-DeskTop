@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Owbm.Protocol/Owbm.Protocol.csproj" />
+    <Project Path="src/Owbm.Core/Owbm.Core.csproj" />
+    <Project Path="src/Owbm.Desktop/Owbm.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Owbm.Protocol.Tests/Owbm.Protocol.Tests.csproj" />
+    <Project Path="tests/Owbm.Core.Tests/Owbm.Core.Tests.csproj" />
+  </Folder>
+</Solution>

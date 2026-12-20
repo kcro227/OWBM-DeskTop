@@ -1,0 +1,1716 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="using:FluentAvalonia.UI.Controls"
+        xmlns:vm="using:Owbm.Desktop.ViewModels"
+        xmlns:views="using:Owbm.Desktop.Views"
+        xmlns:ctrls="using:Owbm.Desktop.Controls"
+        xmlns:proto="using:Owbm.Protocol"
+        xmlns:logs="using:Owbm.Core.Logs"
+        xmlns:settings="using:Owbm.Core.Settings"
+        x:Class="Owbm.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="{DynamicResource AppTitle}"
+        Icon="avares://owbm-desktop/Assets/tray.png"
+        Width="1380" Height="860"
+        MinWidth="1040" MinHeight="680"
+        Background="{DynamicResource IdeCanvasBgBrush}"
+        Foreground="{DynamicResource IdeTextPrimaryBrush}"
+        WindowDecorations="BorderOnly"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="38"
+        WindowStartupLocation="CenterScreen">
+
+    <Border x:Name="RootFrame" Background="{DynamicResource IdeCanvasBgBrush}">
+        <Panel>
+            <!-- Main 3-Row IDE Shell: 38px Integrated Titlebar | Sidebar + Workspace | 26px Status Bar -->
+            <Grid RowDefinitions="38,*,26">
+
+                <!-- 1. CUSTOM INTEGRATED 38px TITLEBAR (VS Code Minimal Command Style) -->
+                <Border Grid.Row="0"
+                        Background="{DynamicResource IdeChromeBgBrush}"
+                        BorderBrush="{DynamicResource IdeBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        PointerPressed="OnTitleBarPointerPressed">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <!-- Left: App Brand + Profile Switcher + Clickable Environment Capsule -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0" VerticalAlignment="Center">
+                            <Image Source="avares://owbm-desktop/Assets/tray.png" Width="17" Height="17" VerticalAlignment="Center" />
+                            <TextBlock Text="owbm" FontWeight="Bold" FontSize="13" VerticalAlignment="Center" Margin="0,0,4,0" />
+
+                            <Border Width="1" Height="14" Background="{DynamicResource IdeBorderStrongBrush}" VerticalAlignment="Center" />
+
+                            <ComboBox Width="164"
+                                      Height="26"
+                                      MinHeight="26"
+                                      FontSize="12"
+                                      Padding="8,2"
+                                      VerticalAlignment="Center"
+                                      ItemsSource="{Binding Profiles}"
+                                      SelectedItem="{Binding SelectedProfile}"
+                                      SelectionChanged="OnProfileSelectionChanged" />
+
+                            <!-- Clickable Environment Capsule -> Opens JetBrains-style Env Modal -->
+                            <Button Classes="ide-btn"
+                                    Height="26"
+                                    Padding="9,0"
+                                    ToolTip.Tip="管理源码目标与硬件平台 (Ctrl+E)"
+                                    Command="{Binding OpenEnvironmentModalCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon xs accent" Data="{StaticResource IconGitBranch}" />
+                                    <Panel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" Spacing="5" IsVisible="{Binding HasWorkspaceLoaded}">
+                                            <TextBlock Text="{Binding CurrentOwbmTarget}" Classes="ide-mono-sm" FontWeight="SemiBold" Foreground="{DynamicResource IdeTextPrimaryBrush}" />
+                                            <TextBlock Text="/" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                            <TextBlock Text="{Binding CurrentOwrtTarget}" Classes="ide-mono-sm" FontWeight="SemiBold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </StackPanel>
+                                        <TextBlock Text="未连接环境" Classes="ide-subtle" IsVisible="{Binding !HasWorkspaceLoaded}" />
+                                    </Panel>
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconChevronDown}" Opacity="0.7" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Center: Centered Command Palette Trigger (Draggable space surrounds it) -->
+                        <Grid Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Center" Margin="14,0">
+                            <Button Classes="ide-btn"
+                                    Height="26"
+                                    Width="340"
+                                    MaxWidth="380"
+                                    HorizontalAlignment="Center"
+                                    HorizontalContentAlignment="Stretch"
+                                    Background="{DynamicResource IdeCanvasBgBrush}"
+                                    Padding="10,0,8,0"
+                                    ToolTip.Tip="打开全局命令面板 (Ctrl+K)"
+                                    Command="{Binding OpenCommandPaletteCommand}">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                    <Path Grid.Column="0" Classes="ide-icon xs" Data="{StaticResource IconSearch}" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="搜索命令、切换平台、跳转页面…"
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource IdeTextMutedBrush}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                    <Border Grid.Column="2" Classes="ide-kbd">
+                                        <TextBlock Text="Ctrl+K" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+                        </Grid>
+
+                        <!-- Right: Primary Compile/Stop Action + Native-Style Caption Controls -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Button Classes="ide-primary"
+                                        Height="26"
+                                        Padding="10,0"
+                                        Command="{Binding RunStageCompileCommand}"
+                                        IsVisible="{Binding !HasActiveTask}"
+                                        IsEnabled="{Binding CanMutateWorkspace}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlay}" />
+                                        <TextBlock Text="编译" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ide-danger"
+                                        Height="26"
+                                        Padding="10,0"
+                                        Command="{Binding CancelActiveTaskCommand}"
+                                        IsVisible="{Binding HasActiveTask}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconStop}" />
+                                        <TextBlock Text="停止" FontSize="12" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <Button Classes="ide-caption" ToolTip.Tip="最小化" Click="OnMinimizeClicked">
+                                <Border Width="10" Height="1.4" CornerRadius="0.7"
+                                        Background="{DynamicResource IdeTextSecondaryBrush}"
+                                        VerticalAlignment="Center" HorizontalAlignment="Center" />
+                            </Button>
+                            <Button Classes="ide-caption" ToolTip.Tip="最大化 / 还原" Click="OnMaximizeRestoreClicked">
+                                <Panel>
+                                    <Path x:Name="MaximizeIcon" Classes="ide-icon xs" Data="{StaticResource IconMaximize}" />
+                                    <Path x:Name="RestoreIcon" Classes="ide-icon xs" Data="{StaticResource IconRestore}" IsVisible="False" />
+                                </Panel>
+                            </Button>
+                            <Button Classes="ide-caption-close" ToolTip.Tip="关闭" Click="OnCloseClicked">
+                                <Path Classes="ide-icon xs" Data="{StaticResource IconClose}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 2. MAIN WORKSPACE AREA: VS Code Classic Dual-Column (48px Activity Bar + Resizable Primary Side Bar + Drag Sash + Main Canvas) -->
+                <Grid Grid.Row="1" ColumnDefinitions="48,Auto,Auto,*">
+                    <!-- Column 0: Fixed 48px VS Code Activity Bar -->
+                    <Border Grid.Column="0"
+                            Width="48"
+                            Background="{DynamicResource IdeChromeBgBrush}"
+                            BorderBrush="{DynamicResource IdeBorderBrush}"
+                            BorderThickness="0,0,1,0">
+                        <Grid RowDefinitions="*,Auto">
+                            <!-- Top 6 Workspace Activity Icons (Click inactive -> switch & open; Click active -> toggle Primary Side Bar) -->
+                            <StackPanel Grid.Row="0" Spacing="0" Margin="0,4,0,0">
+                                <Button Classes="ide-activity" Classes.active="{Binding IsWorkbenchPage}"
+                                        ToolTip.Tip="构建工作台 (Ctrl+1) · 再次点击折叠/展开侧栏"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="workbench">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsWorkbenchPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconWorkbench}" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="ide-activity" Classes.active="{Binding IsKconfigPage}"
+                                        ToolTip.Tip="配置菜单 Kconfig (Ctrl+2) · 再次点击折叠/展开目录树"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="kconfig">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsKconfigPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconSliders}" />
+                                        <Ellipse Width="6" Height="6" Fill="{DynamicResource IdeAccentBrush}"
+                                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,9,9,0"
+                                                 IsVisible="{Binding Kconfig.IsBackgroundReloading}" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="ide-activity" Classes.active="{Binding IsExtensionsPage}"
+                                        ToolTip.Tip="扩展与自动化 (Ctrl+3) · 再次点击折叠/展开侧栏"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="extensions">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsExtensionsPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconLayers}" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="ide-activity" Classes.active="{Binding IsLogsPage}"
+                                        ToolTip.Tip="日志与产物 (Ctrl+4) · 再次点击折叠/展开历史列表"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="logs">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsLogsPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconFileText}" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="ide-activity" Classes.active="{Binding IsTerminalPage}"
+                                        ToolTip.Tip="终端与输出 (Ctrl+`) · 再次点击折叠/展开会话列表"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="terminal">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsTerminalPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconTerminal}" />
+                                        <Ellipse Width="6" Height="6" Fill="{DynamicResource IdeAccentBrush}"
+                                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,9,9,0"
+                                                 IsVisible="{Binding HasActiveTask}" />
+                                    </Grid>
+                                </Button>
+
+                                <Button Classes="ide-activity" Classes.active="{Binding IsDeployPage}"
+                                        ToolTip.Tip="路由器安全部署 (Ctrl+6) · 再次点击折叠/展开设备配置"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="deploy">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsDeployPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconRouter}" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Bottom Activity Icons: Toggle Side Bar + Settings -->
+                            <StackPanel Grid.Row="1" Spacing="0" Margin="0,0,0,4">
+                                <Border Height="1" Background="{DynamicResource IdeBorderBrush}" Margin="10,4" />
+                                <Button Classes="ide-activity" Classes.active="{Binding IsPrimarySideBarOpen}"
+                                        ToolTip.Tip="展开 / 折叠主侧边栏 (Ctrl+B)"
+                                        Command="{Binding ToggleSidebarCommand}">
+                                    <Path Classes="ide-icon" Data="{StaticResource IconSidebar}" />
+                                </Button>
+                                <Button Classes="ide-activity" Classes.active="{Binding IsSettingsPage}"
+                                        ToolTip.Tip="系统设置 (Ctrl+,) · 再次点击折叠/展开侧栏"
+                                        Command="{Binding SelectActivityCommand}" CommandParameter="settings">
+                                    <Grid>
+                                        <Border Width="2" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center" CornerRadius="1"
+                                                Background="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsSettingsPage}" />
+                                        <Path Classes="ide-icon" Data="{StaticResource IconSettings}" />
+                                    </Grid>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Column 1: Resizable & Collapsible VS Code Primary Side Bar -->
+                    <Border x:Name="PrimarySideBarHost"
+                            Grid.Column="1"
+                            Width="{Binding EffectiveSideBarWidth}"
+                            Background="{DynamicResource IdePanelBgBrush}"
+                            ClipToBounds="True">
+                        <Border.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Width" Duration="0:0:0.16" Easing="CubicEaseOut" />
+                            </Transitions>
+                        </Border.Transitions>
+                        <Panel>
+                            <!-- SIDEBAR 1: WORKBENCH EXPLORER -->
+                            <Grid IsVisible="{Binding IsWorkbenchPage}" RowDefinitions="42,Auto,Auto,*">
+                                <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,0">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="工作台概览" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="切换源码与硬件平台 (Ctrl+E)" Command="{Binding OpenEnvironmentModalCommand}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconGitBranch}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Active Environment Compact Card -->
+                                <Border Grid.Row="1" Margin="8,8,8,6" Padding="9,8" Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5">
+                                    <StackPanel Spacing="6">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding CurrentOwbmTarget}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding CurrentOwrtTarget}" Classes="ide-mono" FontWeight="SemiBold" Foreground="{DynamicResource IdeAccentTextBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="ide-ghost" Padding="6,3" Content="切换" Command="{Binding OpenEnvironmentModalCommand}" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding PlatformCountSummary}" Classes="ide-subtle" FontSize="10.5" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="5">
+                                            <Button Grid.Column="0" Classes="ide-btn" Padding="6,3" FontSize="11" Content="保存存档" Command="{Binding SavePlatformArchiveCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                            <Button Grid.Column="1" Classes="ide-btn" Padding="6,3" FontSize="11" Content="载入存档" Command="{Binding LoadPlatformArchiveCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 5-Stage Quick Navigator -->
+                                <StackPanel Grid.Row="2" Margin="8,2,8,6" Spacing="2">
+                                    <TextBlock Text="构建阶段" Classes="ide-section-label" Margin="4,4,4,3" />
+                                    <Button Classes="ide-nav" Height="30" Classes.active="{Binding IsStage0Selected}" Command="{Binding SelectStageCommand}" CommandParameter="0">
+                                        <Grid ColumnDefinitions="16,*,Auto" Margin="6,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding StageSourceDotBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                            <TextBlock Grid.Column="1" Text="01 源码仓库" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding StageSourceStatus}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="30" Classes.active="{Binding IsStage1Selected}" Command="{Binding SelectStageCommand}" CommandParameter="1">
+                                        <Grid ColumnDefinitions="16,*,Auto" Margin="6,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding StageFeedsDotBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                            <TextBlock Grid.Column="1" Text="02 Feeds" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding StageFeedsStatus}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="30" Classes.active="{Binding IsStage2Selected}" Command="{Binding SelectStageCommand}" CommandParameter="2">
+                                        <Grid ColumnDefinitions="16,*,Auto" Margin="6,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding StageConfigDotBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                            <TextBlock Grid.Column="1" Text="03 配置补全" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding StageConfigStatus}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="30" Classes.active="{Binding IsStage3Selected}" Command="{Binding SelectStageCommand}" CommandParameter="3">
+                                        <Grid ColumnDefinitions="16,*,Auto" Margin="6,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding StageDownloadDotBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                            <TextBlock Grid.Column="1" Text="04 Download" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding StageDownloadStatus}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" MaxWidth="92" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="30" Classes.active="{Binding IsStage4Selected}" Command="{Binding SelectStageCommand}" CommandParameter="4">
+                                        <Grid ColumnDefinitions="16,*,Auto" Margin="6,0">
+                                            <Ellipse Width="7" Height="7" Fill="{Binding StageCompileDotBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                                            <TextBlock Grid.Column="1" Text="05 固件编译" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="阶段 5" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+
+                                <!-- Recent Archived Builds in Side Bar -->
+                                <Grid Grid.Row="3" RowDefinitions="Auto,*" Margin="8,4,4,8">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="4,0,4,4">
+                                        <TextBlock Text="最近归档构建" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,2" FontSize="11" Content="全部" Command="{Binding NavigateToCommand}" CommandParameter="logs" />
+                                    </Grid>
+                                    <ListBox Grid.Row="1" Classes="ide-list" Padding="0,0,6,2" ItemsSource="{Binding RecentArchivedRuns}" DoubleTapped="OnRecentRunDoubleTapped">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ArchivedRunRow">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
+                                                    <StackPanel Spacing="1">
+                                                        <TextBlock Text="{Binding Title}" FontWeight="Medium" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding OwrtTarget}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
+                                                    <Panel Grid.Column="1" VerticalAlignment="Center">
+                                                        <Border Classes="ide-badge-success" Padding="4,0" IsVisible="{Binding IsSuccess}">
+                                                            <TextBlock Text="成功" FontSize="9.5" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                                                        </Border>
+                                                        <Border Classes="ide-badge-danger" Padding="4,0" IsVisible="{Binding IsFailed}">
+                                                            <TextBlock Text="失败" FontSize="9.5" Foreground="{DynamicResource IdeDangerTextBrush}" />
+                                                        </Border>
+                                                        <Border Classes="ide-badge" Padding="4,0" IsVisible="{Binding IsOtherStatus}">
+                                                            <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                        </Border>
+                                                    </Panel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Grid>
+
+                            <!-- SIDEBAR 2: KCONFIG VS CODE FILE EXPLORER TREE -->
+                            <Panel IsVisible="{Binding IsKconfigPage}">
+                                <views:KconfigTreeSideBar DataContext="{Binding Kconfig}" />
+                            </Panel>
+
+                            <!-- SIDEBAR 3: EXTENSIONS & AUTOMATION EXPLORER -->
+                            <Grid IsVisible="{Binding IsExtensionsPage}" RowDefinitions="42,*,Auto">
+                                <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,0">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="扩展与自动化" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="刷新扩展与自动化数据" Click="OnRefreshExtensionsClicked">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconRefresh}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Row="1" Margin="8,8" Spacing="3">
+                                    <TextBlock Text="软件包管理" Classes="ide-section-label" Margin="6,2,6,4" />
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding IsExtTab0}" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="0">
+                                        <Grid ColumnDefinitions="26,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm" Data="{StaticResource IconPackage}" />
+                                            <TextBlock Grid.Column="1" Text="自定义包源" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Packages.Feeds.Count}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding IsExtTab1}" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="1">
+                                        <Grid ColumnDefinitions="26,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm" Data="{StaticResource IconFileText}" />
+                                            <TextBlock Grid.Column="1" Text="包清单" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Packages.PackageListEntries.Count}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding IsExtTab2}" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="2">
+                                        <Grid ColumnDefinitions="26,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm" Data="{StaticResource IconCheck}" />
+                                            <TextBlock Grid.Column="1" Text="已安装包" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Packages.InstalledPackages.Count}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+
+                                    <Border Height="1" Background="{DynamicResource IdeBorderBrush}" Margin="4,8" />
+                                    <TextBlock Text="自动化与脚本" Classes="ide-section-label" Margin="6,0,6,4" />
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding IsExtTab3}" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="3">
+                                        <Grid ColumnDefinitions="26,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm" Data="{StaticResource IconLayers}" />
+                                            <TextBlock Grid.Column="1" Text="流水线编排" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Pipelines.Pipelines.Count}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding IsExtTab4}" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="4">
+                                        <Grid ColumnDefinitions="26,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm" Data="{StaticResource IconCode}" />
+                                            <TextBlock Grid.Column="1" Text="自定义脚本" FontSize="12" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Pipelines.Scripts.Count}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel Grid.Row="2" Margin="8,0,8,10" Spacing="5">
+                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Content="检查包源远端更新" Command="{Binding Packages.CheckAllFeedUpdatesCommand}" IsEnabled="{Binding !Packages.IsCheckingUpdates}" />
+                                    <Button Classes="ide-primary" HorizontalAlignment="Stretch" Content="同步全部包源" Command="{Binding Packages.SyncAllFeedsCommand}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- SIDEBAR 4: LOGS & ARTIFACTS EXPLORER -->
+                            <Grid IsVisible="{Binding IsLogsPage}" RowDefinitions="42,*,Auto">
+                                <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,0">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                                        <TextBlock Text="归档构建记录" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="打开本地日志目录" Command="{Binding OpenLocalLogsDirectoryCommand}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconFolder}" />
+                                        </Button>
+                                        <Button Grid.Column="2" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="刷新归档记录" Command="{Binding ReloadArchivedRunsCommand}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconRefresh}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <ListBox Grid.Row="1" Classes="ide-list" Margin="6,8,4,4" Padding="0,0,10,4"
+                                         ItemsSource="{Binding ArchivedRuns}"
+                                         SelectedItem="{Binding SelectedArchivedRun}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ArchivedRunRow">
+                                            <StackPanel Spacing="3" Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding RunId}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Border Classes="ide-badge-success" Padding="5,0" IsVisible="{Binding IsSuccess}">
+                                                        <TextBlock Text="成功" FontSize="10" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                                                    </Border>
+                                                    <Border Classes="ide-badge-danger" Padding="5,0" IsVisible="{Binding IsFailed}">
+                                                        <TextBlock Text="失败" FontSize="10" Foreground="{DynamicResource IdeDangerTextBrush}" />
+                                                    </Border>
+                                                    <Border Classes="ide-badge" Padding="5,0" IsVisible="{Binding IsOtherStatus}">
+                                                        <TextBlock Text="{Binding StatusLabel}" FontSize="10" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                    </Border>
+                                                    <TextBlock Text="{Binding ErrorCount, StringFormat='E:{0}'}" IsVisible="{Binding HasErrors}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeDangerTextBrush}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding WarnCount, StringFormat='W:{0}'}" IsVisible="{Binding HasWarnings}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeWarningTextBrush}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <Border Grid.Row="2" Margin="8,2,8,10">
+                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Content="删除选中归档" Command="{Binding DeleteSelectedArchivedRunCommand}" />
+                                </Border>
+                            </Grid>
+
+                            <!-- SIDEBAR 5: TERMINAL SESSIONS EXPLORER -->
+                            <Grid IsVisible="{Binding IsTerminalPage}" RowDefinitions="42,Auto,*,Auto">
+                                <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,0">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="终端与实时会话" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="新建工作区 WSL 终端 (Ctrl+Shift+T)" Command="{Binding OpenWorkspaceTerminalInPageCommand}" IsEnabled="{Binding IsConnected}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <StackPanel Grid.Row="1" Margin="8,8,8,4" Spacing="4">
+                                    <TextBlock Text="固定视图" Classes="ide-section-label" Margin="4,0,4,2" />
+                                    <Button Classes="ide-nav" Height="32" Classes.active="{Binding Terminal.IsTaskLogMode}" Command="{Binding Terminal.SwitchToTaskLogCommand}">
+                                        <Grid ColumnDefinitions="24,*,Auto" Margin="6,0">
+                                            <Path Classes="ide-icon sm accent" Data="{StaticResource IconZap}" />
+                                            <TextBlock Grid.Column="1" Text="实时任务输出" FontSize="12" VerticalAlignment="Center" />
+                                            <Ellipse Grid.Column="2" Width="7" Height="7" Fill="{DynamicResource IdeAccentBrush}" IsVisible="{Binding HasActiveTask}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Button>
+                                    <Border Height="1" Background="{DynamicResource IdeBorderBrush}" Margin="2,6,2,2" />
+                                    <TextBlock Text="交互式 WSL PTY" Classes="ide-section-label" Margin="4,2,4,0" />
+                                </StackPanel>
+                                <ScrollViewer Grid.Row="2" Margin="8,0,6,4">
+                                    <ItemsControl ItemsSource="{Binding Terminal.Tabs}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:TerminalTabItem">
+                                                <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+                                                    <Button Grid.Column="0" Classes="ide-nav" Height="30" Classes.active="{Binding IsSelected}" Click="OnSelectTerminalTabClicked">
+                                                        <Grid ColumnDefinitions="22,*,Auto" Margin="6,0">
+                                                            <Path Classes="ide-icon xs" Data="{StaticResource IconTerminal}" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Title}" Classes="ide-mono-sm" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                            <Border Grid.Column="2" Classes="ide-badge" Padding="4,0" IsVisible="{Binding IsExited}">
+                                                                <TextBlock Text="退出" FontSize="9" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Button>
+                                                    <Button Grid.Column="1" Classes="ide-ghost" Padding="4,4" VerticalAlignment="Center" ToolTip.Tip="关闭终端"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Terminal.CloseTabCommand}"
+                                                            CommandParameter="{Binding}">
+                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconClose}" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <StackPanel Grid.Row="3" Margin="8,4,8,10" Spacing="5">
+                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Command="{Binding OpenWorkspaceTerminalInPageCommand}" IsEnabled="{Binding IsConnected}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                            <TextBlock Text="新建工作区终端" FontSize="11.5" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Command="{Binding OpenSourceTerminalInPageCommand}" IsEnabled="{Binding IsConnected}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                            <TextBlock Text="新建源码目录终端" FontSize="11.5" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- SIDEBAR 6: ROUTER PROFILE CONFIGURATION -->
+                            <Panel IsVisible="{Binding IsDeployPage}">
+                                <views:RouterProfileSideBar DataContext="{Binding RouterDeploy}" />
+                            </Panel>
+
+                            <!-- SIDEBAR 7: SETTINGS & CONNECTION PROFILES -->
+                            <Grid IsVisible="{Binding IsSettingsPage}" RowDefinitions="42,*,Auto">
+                                <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,0,6,0">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <TextBlock Text="连接 PROFILE 列表" Classes="ide-section-label" VerticalAlignment="Center" />
+                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="新增远端连接" Command="{Binding AddNewConnectionProfileCommand}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                        </Button>
+                                    </Grid>
+                                </Border>
+                                <ListBox Grid.Row="1" Classes="ide-list" Margin="6,8,2,8" Padding="0,0,6,4"
+                                         ItemsSource="{Binding Profiles}"
+                                         SelectedItem="{Binding SelectedProfile}"
+                                         SelectionChanged="OnProfileSelectionChanged">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="settings:ConnectionProfile">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding BaseUrl}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <StackPanel Grid.Row="2" Margin="8,0,8,10" Spacing="5">
+                                    <Button Classes="ide-primary" HorizontalAlignment="Stretch" Content="保存设置并同步" Command="{Binding SaveSettingsCommand}" />
+                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Content="重连当前 Profile" Command="{Binding ConnectSelectedProfileCommand}" />
+                                </StackPanel>
+                            </Grid>
+                        </Panel>
+                    </Border>
+
+                    <!-- Column 2: VS Code 4px Invisible Sash with Glacier Blue Hover/Drag Glow & Snap-to-Collapse -->
+                    <Border x:Name="PrimarySideBarSash"
+                            Grid.Column="2"
+                            Classes="ide-sash-v"
+                            ToolTip.Tip="拖动调整侧栏宽度（拖窄自动折叠，双击还原默认）"
+                            PointerPressed="OnSideBarSashPointerPressed"
+                            PointerMoved="OnSideBarSashPointerMoved"
+                            PointerReleased="OnSideBarSashPointerReleased"
+                            DoubleTapped="OnSideBarSashDoubleTapped">
+                        <Border Classes="ide-sash-line" />
+                    </Border>
+
+                    <!-- Column 3: Right Workspace Host -->
+                    <Grid Grid.Column="3" RowDefinitions="Auto,*" Background="{DynamicResource IdeCanvasBgBrush}">
+                        <!-- Global Alerts / External Lock Banner -->
+                        <StackPanel Grid.Row="0" Spacing="4" Margin="10,8,10,0" IsVisible="{Binding HasAnyBanner}">
+                            <ui:FAInfoBar IsOpen="{Binding IsExternalBuildActive}"
+                                          Severity="Warning"
+                                          Title="外部终端构建保护模式"
+                                          Message="{Binding ExternalBuildBanner}"
+                                          IsClosable="False" />
+                            <ui:FAInfoBar IsOpen="{Binding HasBanner}"
+                                          Severity="{Binding BannerSeverity}"
+                                          Title="{Binding BannerTitle}"
+                                          Message="{Binding BannerMessage}"
+                                          IsClosable="True" />
+                        </StackPanel>
+
+                        <Grid Grid.Row="1" x:Name="WorkspaceContentHost">
+                            <!-- ================= PAGE 1: WORKBENCH ================= -->
+                            <Grid IsVisible="{Binding IsWorkbenchPage}" RowDefinitions="Auto,*">
+                                <!-- 42px Single-Row IDE Header -->
+                                <Border Grid.Row="0" Classes="ide-header-bar">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Path Classes="ide-icon accent" Data="{StaticResource IconWorkbench}" />
+                                            <TextBlock Text="构建工作台" Classes="ide-page-title" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding SrcDirText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button Classes="ide-btn" Command="{Binding OpenEnvironmentModalCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconGitBranch}" />
+                                                    <TextBlock Text="源码与平台" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="ide-btn" Command="{Binding NavigateToCommand}" CommandParameter="kconfig">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconSliders}" />
+                                                    <TextBlock Text="Kconfig" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="ide-btn" Command="{Binding OpenWorkspaceTerminalInPageCommand}" IsEnabled="{Binding IsConnected}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconTerminal}" />
+                                                    <TextBlock Text="打开终端" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Workbench Body -->
+                                <Grid Grid.Row="1" Margin="10" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                                    <!-- Top Compact Environment / Git / Archive Info Strip (Zero Overflow / Zero Overlap) -->
+                                    <Border Grid.Row="0" Classes="ide-flat-pane" Padding="12,9">
+                                        <Grid ColumnDefinitions="0.8*,Auto,1.15*,Auto,1.35*,Auto,1.15*" ColumnSpacing="12">
+                                            <StackPanel Grid.Column="0" Spacing="2" ClipToBounds="True">
+                                                <TextBlock Text="SOURCE TARGET" Classes="ide-section-label" />
+                                                <TextBlock Text="{Binding CurrentOwbmTarget}" Classes="ide-mono" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border Grid.Column="1" Width="1" Background="{DynamicResource IdeBorderBrush}" Margin="0,2" />
+
+                                            <StackPanel Grid.Column="2" Spacing="2" ClipToBounds="True">
+                                                <TextBlock Text="HARDWARE PLATFORM" Classes="ide-section-label" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Grid.Column="0" Text="{Binding CurrentOwrtTarget}" Classes="ide-mono" FontWeight="SemiBold" Foreground="{DynamicResource IdeAccentTextBrush}" TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </StackPanel>
+                                            <Border Grid.Column="3" Width="1" Background="{DynamicResource IdeBorderBrush}" Margin="0,2" />
+
+                                            <StackPanel Grid.Column="4" Spacing="2" ClipToBounds="True">
+                                                <TextBlock Text="GIT REVISION" Classes="ide-section-label" />
+                                                <TextBlock Text="{Binding GitSummaryText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <Border Grid.Column="5" Width="1" Background="{DynamicResource IdeBorderBrush}" Margin="0,2" />
+
+                                            <StackPanel Grid.Column="6" Spacing="2" ClipToBounds="True">
+                                                <TextBlock Text="CONFIG ARCHIVE" Classes="ide-section-label" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                    <TextBlock Grid.Column="0" Text="{Binding ConfigStateText}" FontSize="12" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                    <Border Grid.Column="1" Classes="ide-badge-warning" IsVisible="{Binding IsConfigDirty}">
+                                                        <TextBlock Text="未存档" FontSize="10" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                                    </Border>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Middle Horizontal 5-Stage Interactive Stepper -->
+                                    <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*,*" ColumnSpacing="8">
+                                        <Button Grid.Column="0" Classes="ide-stage-node" Classes.active="{Binding IsStage0Selected}" Command="{Binding SelectStageCommand}" CommandParameter="0">
+                                            <StackPanel Spacing="5">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="01" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" FontWeight="Bold" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="源码仓库" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{Binding StageSourceDotBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding StageSourceStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Grid.Column="1" Classes="ide-stage-node" Classes.active="{Binding IsStage1Selected}" Command="{Binding SelectStageCommand}" CommandParameter="1">
+                                            <StackPanel Spacing="5">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="02" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" FontWeight="Bold" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="Feeds 依赖" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{Binding StageFeedsDotBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding StageFeedsStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Grid.Column="2" Classes="ide-stage-node" Classes.active="{Binding IsStage2Selected}" Command="{Binding SelectStageCommand}" CommandParameter="2">
+                                            <StackPanel Spacing="5">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="03" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" FontWeight="Bold" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="配置补全" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{Binding StageConfigDotBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding StageConfigStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Grid.Column="3" Classes="ide-stage-node" Classes.active="{Binding IsStage3Selected}" Command="{Binding SelectStageCommand}" CommandParameter="3">
+                                            <StackPanel Spacing="5">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="04" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" FontWeight="Bold" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="Download" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{Binding StageDownloadDotBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding StageDownloadStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <Button Grid.Column="4" Classes="ide-stage-node" Classes.active="{Binding IsStage4Selected}" Command="{Binding SelectStageCommand}" CommandParameter="4">
+                                            <StackPanel Spacing="5">
+                                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                                    <TextBlock Grid.Column="0" Text="05" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" FontWeight="Bold" Margin="0,0,6,0" />
+                                                    <TextBlock Grid.Column="1" Text="固件编译" FontWeight="SemiBold" FontSize="12.5" />
+                                                    <Ellipse Grid.Column="2" Width="8" Height="8" Fill="{Binding StageCompileDotBrush}" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <TextBlock Text="{Binding StageCompileStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+
+                                    <!-- Bottom 2-Column Resizable Grid: Stage Console + Full 5-Stage Quick Deck | Latest Firmware & Recent Builds -->
+                                    <Grid Grid.Row="2" ColumnDefinitions="1.12*,Auto,1*">
+                                        <!-- Left Column: Selected Stage Controls (Top) + All-Stage Quick Deck (Bottom) -->
+                                        <Grid Grid.Column="0" RowDefinitions="Auto,*" RowSpacing="10">
+                                            <Border Grid.Row="0" x:Name="StageDetailCard" Classes="ide-flat-pane" Padding="14">
+                                                <Panel>
+                                                    <!-- Stage 1: Source -->
+                                                    <StackPanel IsVisible="{Binding IsStage0Selected}" Spacing="10">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="阶段 01 · 下载或更新 OpenWrt 源码" Classes="ide-card-title" />
+                                                            <TextBlock Text="{Binding StageSourceStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="按照当前目标的 source.json 克隆或拉取最新提交。重新克隆会清空当前源码目录（平台存档 targets/ 不受影响）。"
+                                                                   Classes="ide-muted" TextWrapping="Wrap" />
+                                                        <WrapPanel Orientation="Horizontal">
+                                                            <Button Classes="ide-primary" Margin="0,0,8,0" Content="更新源码 (git pull)" Command="{Binding RunStageSourceUpdateCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                            <Button Classes="ide-btn" Margin="0,0,8,0" Content="初始化 / 浅克隆" Command="{Binding RunStageSourceInitCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                            <Button Classes="ide-btn" Content="高风险：重新克隆" Command="{Binding RunStageSourceRecloneCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+
+                                                    <!-- Stage 2: Feeds -->
+                                                    <StackPanel IsVisible="{Binding IsStage1Selected}" Spacing="10">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="阶段 02 · 拉取并安装 Feeds" Classes="ide-card-title" />
+                                                            <TextBlock Text="{Binding StageFeedsStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="执行 ./scripts/feeds update -a &amp;&amp; ./scripts/feeds install -a，使软件包源与索引对齐当前源码提交。"
+                                                                   Classes="ide-muted" TextWrapping="Wrap" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Button Classes="ide-primary" Content="执行 feeds update &amp;&amp; install -a" Command="{Binding RunStageFeedsCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                            <Button Classes="ide-btn" Content="管理自定义包源" Command="{Binding NavigateToCommand}" CommandParameter="packages" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+
+                                                    <!-- Stage 3: Config -->
+                                                    <StackPanel IsVisible="{Binding IsStage2Selected}" Spacing="10">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="阶段 03 · 配置补全 (make defconfig)" Classes="ide-card-title" />
+                                                            <TextBlock Text="{Binding StageConfigStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                        </StackPanel>
+                                                        <TextBlock Text="展开精简 .config 补齐默认符号依赖；如需细粒度调整内核模块与 LuCI 应用，可直接打开 Kconfig 配置菜单。"
+                                                                   Classes="ide-muted" TextWrapping="Wrap" />
+                                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                                            <Button Classes="ide-primary" Content="运行 make defconfig" Command="{Binding RunStageDefconfigCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                            <Button Classes="ide-btn" Content="打开 Kconfig 菜单" Command="{Binding NavigateToCommand}" CommandParameter="kconfig" />
+                                                        </StackPanel>
+                                                    </StackPanel>
+
+                                                    <!-- Stage 4: Download -->
+                                                    <StackPanel IsVisible="{Binding IsStage3Selected}" Spacing="10">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="阶段 04 · 预下载编译依赖 (make download)" Classes="ide-card-title" />
+                                                            <TextBlock Text="{Binding StageDownloadStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                        </StackPanel>
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                            <TextBlock Text="下载参数" Classes="ide-muted" VerticalAlignment="Center" />
+                                                            <TextBox Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="-j8 V=s" Text="{Binding DownloadArgsInput}" />
+                                                        </Grid>
+                                                        <Button Classes="ide-primary" HorizontalAlignment="Left" Content="执行 make download" Command="{Binding RunStageDownloadCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                    </StackPanel>
+
+                                                    <!-- Stage 5: Compile -->
+                                                    <StackPanel IsVisible="{Binding IsStage4Selected}" Spacing="10">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="阶段 05 · 编译 OpenWrt 固件" Classes="ide-card-title" />
+                                                            <TextBlock Text="{Binding StageCompileStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                            <TextBlock Text="make 参数" Classes="ide-muted" VerticalAlignment="Center" />
+                                                            <TextBox Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="留空默认全核并发编译，例如 -j16" Text="{Binding CompileArgsInput}" />
+                                                        </Grid>
+                                                        <CheckBox Content="编译前后自动执行已启用的 PreBuild / PostBuild 流水线钩子" FontSize="12" IsChecked="{Binding RunBuildHooks}" />
+                                                        <WrapPanel Orientation="Horizontal">
+                                                            <Button Classes="ide-primary" Margin="0,0,8,0" Command="{Binding RunStageCompileCommand}" IsEnabled="{Binding CanMutateWorkspace}">
+                                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                    <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlay}" />
+                                                                    <TextBlock Text="开始全核编译" />
+                                                                </StackPanel>
+                                                            </Button>
+                                                            <Button Classes="ide-btn" Margin="0,0,8,0" Content="单核排错 (-j1 V=s)" Command="{Binding RunStageCompileSingleThreadDebugCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                            <Button Classes="ide-btn" Content="管理流水线钩子" Command="{Binding NavigateToCommand}" CommandParameter="pipelines" />
+                                                        </WrapPanel>
+                                                    </StackPanel>
+                                                </Panel>
+                                            </Border>
+
+                                            <!-- Bottom Left Card: Compact 5-Stage Quick Execution Deck + Active Task Ticker -->
+                                            <Border Grid.Row="1" Classes="ide-flat-pane" Padding="12">
+                                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="全流程一键操作台" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="点击行尾按钮直接触发" Classes="ide-subtle" VerticalAlignment="Center" />
+                                                    </Grid>
+
+                                                    <ScrollViewer Grid.Row="1">
+                                                        <StackPanel Spacing="6">
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,7">
+                                                                <Grid ColumnDefinitions="Auto,92,*,Auto" ColumnSpacing="10">
+                                                                    <Ellipse Width="7" Height="7" Fill="{Binding StageSourceDotBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1" Text="01 源码仓库" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding StageSourceStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                    <Button Grid.Column="3" Classes="ide-btn" Padding="9,3" Content="更新源码" Command="{Binding RunStageSourceUpdateCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                                </Grid>
+                                                            </Border>
+
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,7">
+                                                                <Grid ColumnDefinitions="Auto,92,*,Auto" ColumnSpacing="10">
+                                                                    <Ellipse Width="7" Height="7" Fill="{Binding StageFeedsDotBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1" Text="02 Feeds" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding StageFeedsStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                    <Button Grid.Column="3" Classes="ide-btn" Padding="9,3" Content="拉取安装" Command="{Binding RunStageFeedsCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                                </Grid>
+                                                            </Border>
+
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,7">
+                                                                <Grid ColumnDefinitions="Auto,92,*,Auto" ColumnSpacing="10">
+                                                                    <Ellipse Width="7" Height="7" Fill="{Binding StageConfigDotBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1" Text="03 配置补全" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding StageConfigStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                    <Button Grid.Column="3" Classes="ide-btn" Padding="9,3" Content="defconfig" Command="{Binding RunStageDefconfigCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                                </Grid>
+                                                            </Border>
+
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,7">
+                                                                <Grid ColumnDefinitions="Auto,92,*,Auto" ColumnSpacing="10">
+                                                                    <Ellipse Width="7" Height="7" Fill="{Binding StageDownloadDotBrush}" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="1" Text="04 Download" FontSize="12" FontWeight="Medium" VerticalAlignment="Center" />
+                                                                    <TextBlock Grid.Column="2" Text="{Binding StageDownloadStatus}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                    <Button Grid.Column="3" Classes="ide-btn" Padding="9,3" Content="下载依赖" Command="{Binding RunStageDownloadCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </ScrollViewer>
+
+                                                    <!-- Active Task Live Ticker -->
+                                                    <Border Grid.Row="2"
+                                                            Background="{DynamicResource IdeCanvasBgBrush}"
+                                                            BorderBrush="{DynamicResource IdeBorderBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="5"
+                                                            Padding="10,8">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                                            <Path Grid.Column="0" Classes="ide-icon sm accent" Data="{StaticResource IconZap}" />
+                                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                                <TextBlock Text="{Binding ActiveTaskTitle}" FontWeight="SemiBold" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="输出日志实时流式写入 Windows 本地归档，服务端零残留。" Classes="ide-subtle" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="2" Classes="ide-btn" Content="实时输出 →" Command="{Binding OpenTerminalPageForLiveOutputCommand}" VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+
+                                        <GridSplitter Grid.Column="1" Classes="ide-splitter-v" />
+
+                                        <!-- Right Column: Latest Firmware + Full 5-Stage Quick Deck (Zero duplication with Primary Side Bar) -->
+                                        <Grid Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="10">
+                                            <!-- Latest Firmware Quick Card -->
+                                            <Border Grid.Row="0" Classes="ide-flat-pane" Padding="12">
+                                                <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="7">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="最新固件产物" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                        <Button Grid.Column="1" Classes="ide-ghost" Padding="6,2" Content="全部产物 →" Command="{Binding NavigateToCommand}" CommandParameter="logs" />
+                                                    </Grid>
+                                                    <TextBlock Grid.Row="1" Text="{Binding LatestFirmwareName}" Classes="ide-mono" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                                                        <Button Classes="ide-btn" Command="{Binding OpenFirmwareInWslExplorerCommand}" IsEnabled="{Binding HasLatestFirmware}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Classes="ide-icon xs" Data="{StaticResource IconFolder}" />
+                                                                <TextBlock Text="定位目录" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="ide-primary" Command="{Binding NavigateToCommand}" CommandParameter="deploy">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconRouter}" />
+                                                                <TextBlock Text="部署到路由器" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+
+                                            <!-- Quick Environment & Shortcuts Card (Clean, non-duplicated) -->
+                                            <Border Grid.Row="1" Classes="ide-flat-pane" Padding="12">
+                                                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                                                    <TextBlock Text="工作区快捷操作" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                    <ScrollViewer Grid.Row="1">
+                                                        <StackPanel Spacing="6">
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,8">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                    <StackPanel Spacing="2">
+                                                                        <TextBlock Text="配置菜单 (Kconfig Studio)" FontSize="12" FontWeight="SemiBold" />
+                                                                        <TextBlock Text="切换平台后后台自动重解析依赖树" Classes="ide-subtle" />
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Classes="ide-btn" Content="打开" Command="{Binding NavigateToCommand}" CommandParameter="kconfig" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,8">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                    <StackPanel Spacing="2">
+                                                                        <TextBlock Text="扩展包源与流水线" FontSize="12" FontWeight="SemiBold" />
+                                                                        <TextBlock Text="管理 feeds.config、packagelist 与构建钩子" Classes="ide-subtle" />
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Classes="ide-btn" Content="管理" Command="{Binding NavigateToCommand}" CommandParameter="extensions" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+
+                                                            <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,8">
+                                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                    <StackPanel Spacing="2">
+                                                                        <TextBlock Text="本地构建日志目录" FontSize="12" FontWeight="SemiBold" />
+                                                                        <TextBlock Text="Windows 本地零残留归档，随时检索错误" Classes="ide-subtle" />
+                                                                    </StackPanel>
+                                                                    <Button Grid.Column="1" Classes="ide-btn" Content="查看日志" Command="{Binding NavigateToCommand}" CommandParameter="logs" VerticalAlignment="Center" />
+                                                                </Grid>
+                                                            </Border>
+                                                        </StackPanel>
+                                                    </ScrollViewer>
+                                                </Grid>
+                                            </Border>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+
+                            <!-- ================= PAGE 2: KCONFIG STUDIO ================= -->
+                            <Grid IsVisible="{Binding IsKconfigPage}">
+                                <views:KconfigView DataContext="{Binding Kconfig}" />
+                            </Grid>
+
+                            <!-- ================= PAGE 3: EXTENSIONS & AUTOMATION (Single Flat 5-Tab Header) ================= -->
+                            <Grid IsVisible="{Binding IsExtensionsPage}" RowDefinitions="Auto,*">
+                                <Border Grid.Row="0" Classes="ide-header-bar">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsExtTab0}" Content="自定义包源" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="0" />
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsExtTab1}" Content="包清单" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="1" />
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsExtTab2}" Content="已安装包" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="2" />
+                                            <Border Width="1" Height="16" Background="{DynamicResource IdeBorderStrongBrush}" Margin="6,0" VerticalAlignment="Center" />
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsExtTab3}" Content="流水线" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="3" />
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsExtTab4}" Content="自定义脚本" Command="{Binding SelectExtensionsTabCommand}" CommandParameter="4" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Classes="ide-ghost" Padding="8,4" ToolTip.Tip="刷新扩展与自动化数据" Click="OnRefreshExtensionsClicked">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Path Classes="ide-icon xs" Data="{StaticResource IconRefresh}" />
+                                                <TextBlock Text="刷新" FontSize="12" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </Border>
+
+                                <Grid Grid.Row="1">
+                                    <Grid IsVisible="{Binding IsExtensionsPackagesArea}">
+                                        <views:PackagesView DataContext="{Binding Packages}" />
+                                    </Grid>
+                                    <Grid IsVisible="{Binding IsExtensionsPipelinesArea}">
+                                        <views:PipelinesView DataContext="{Binding Pipelines}" />
+                                    </Grid>
+                                </Grid>
+                            </Grid>
+
+                            <!-- ================= PAGE 4: LOGS & ARTIFACTS (Clean Dual Tabs) ================= -->
+                            <Grid IsVisible="{Binding IsLogsPage}" RowDefinitions="Auto,*">
+                                <Border Grid.Row="0" Classes="ide-header-bar">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2">
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsLogsHistoryTab}" Content="历史构建日志" Command="{Binding SelectLogsTabCommand}" CommandParameter="0" />
+                                            <Button Classes="ide-tab" Classes.active="{Binding IsLogsArtifactsTab}" Content="固件产物" Command="{Binding SelectLogsTabCommand}" CommandParameter="1" />
+                                        </StackPanel>
+
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button Classes="ide-toggle" Classes.active="{Binding WrapArchivedLog}"
+                                                    IsVisible="{Binding IsLogsHistoryTab}"
+                                                    ToolTip.Tip="切换长行自动换行 / 水平滚动"
+                                                    Command="{Binding ToggleWrapArchivedLogCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconWrapText}" />
+                                                    <TextBlock Text="自动换行" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Border Classes="ide-badge" Padding="2,1" IsVisible="{Binding IsLogsHistoryTab}">
+                                                <StackPanel Orientation="Horizontal" Spacing="2">
+                                                    <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="缩小字号 (Ctrl+-)" Command="{Binding ZoomLogOutCommand}">
+                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconZoomOut}" />
+                                                    </Button>
+                                                    <Button Classes="ide-ghost" Padding="4,2" ToolTip.Tip="重置字号 (Ctrl+0)" Command="{Binding ZoomLogResetCommand}">
+                                                        <TextBlock Text="{Binding LogFontSizeText}" Classes="ide-mono-sm" VerticalAlignment="Center" />
+                                                    </Button>
+                                                    <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="放大字号 (Ctrl+=)" Command="{Binding ZoomLogInCommand}">
+                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconZoomIn}" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+                                            <Button Classes="ide-btn" Content="本地目录" Command="{Binding OpenLocalLogsDirectoryCommand}" IsVisible="{Binding IsLogsHistoryTab}" />
+                                            <Button Classes="ide-btn" Content="刷新" Command="{Binding ReloadArchivedRunsCommand}" IsVisible="{Binding IsLogsHistoryTab}" />
+                                            <Button Classes="ide-btn" Content="刷新产物" Command="{Binding RefreshAllCommand}" IsVisible="{Binding IsLogsArtifactsTab}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Tab 0: Full-Width Archived Build Log Viewer (Run list lives in VS Code Primary Side Bar) -->
+                                <Border Grid.Row="1" IsVisible="{Binding IsLogsHistoryTab}" Margin="10" Classes="ide-flat-pane" Padding="0" ClipToBounds="True">
+                                    <Grid RowDefinitions="Auto,*">
+                                        <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,7">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <TextBox Classes="ide-input" PlaceholderText="输入关键词过滤并高亮日志行…" Text="{Binding LogSearchKeyword}" />
+                                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                                    <Button Classes="ide-btn" Classes.ide-primary="{Binding IsLogFilterAll}" Content="全部" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="all" />
+                                                    <Button Classes="ide-btn" Classes.ide-primary="{Binding IsLogFilterWarn}" Content="警告+" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="warn" />
+                                                    <Button Classes="ide-btn" Classes.ide-primary="{Binding IsLogFilterError}" Content="仅错误" Command="{Binding SetLogLevelFilterCommand}" CommandParameter="error" />
+                                                    <Button Classes="ide-btn" Content="下一错误" Command="{Binding JumpToNextArchivedErrorCommand}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <ListBox Grid.Row="1"
+                                                 x:Name="ArchivedLogListBox"
+                                                 Classes="ide-log-viewer"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="{Binding ArchivedLogHScroll}"
+                                                 ItemsSource="{Binding SelectedArchivedLogLines}"
+                                                 SelectedIndex="{Binding SelectedArchivedLogIndex}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <ctrls:AnsiTextBlock RawLine="{Binding}"
+                                                                         HighlightTerm="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LogSearchKeyword}"
+                                                                         HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                         HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                         FontFamily="{StaticResource MonoFont}"
+                                                                         FontSize="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LogFontSize}"
+                                                                         TextWrapping="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ArchivedLogTextWrapping}" />
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Tab 1: Full-Screen Firmware Artifacts -->
+                                <Border Grid.Row="1" IsVisible="{Binding IsLogsArtifactsTab}" Margin="10" Classes="ide-flat-pane" Padding="10">
+                                    <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <TextBlock Text="当前平台固件产物（含 SHA256 校验码）" Classes="ide-section-label" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Artifacts.Count, StringFormat='共 {0} 个文件'}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                        </Grid>
+                                        <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding Artifacts}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="proto:ArtifactDto">
+                                                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8" Margin="2,3">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="{Binding FileName}" Classes="ide-mono" FontWeight="SemiBold" FontSize="12.5" />
+                                                            <TextBlock Text="{Binding Sha256, StringFormat='SHA256  {0}'}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Button Grid.Column="1" Classes="ide-btn" Content="打开目录"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFirmwareInWslExplorerCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                        <Button Grid.Column="2" Classes="ide-btn" Content="复制到下载目录"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CopyArtifactToWindowsDownloadsCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                        <Button Grid.Column="3" Classes="ide-primary" Content="部署到路由器"
+                                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendArtifactToRouterDeployCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <!-- ================= PAGE 5: FULL-SCREEN TERMINAL & LIVE OUTPUT ================= -->
+                            <Grid IsVisible="{Binding IsTerminalPage}" RowDefinitions="40,*" Background="{DynamicResource IdeTerminalBgBrush}">
+                                <!-- Modern Multi-Tab Terminal Header Bar (Windows Terminal / Warp Style) -->
+                                <Border Grid.Row="0"
+                                        Background="{DynamicResource IdeTerminalHeaderBgBrush}"
+                                        BorderBrush="{DynamicResource IdeBorderBrush}"
+                                        BorderThickness="0,0,0,1"
+                                        Padding="8,0">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <!-- Scrollable Tabs: Pinned Live Output + Dynamic PTY Tabs -->
+                                        <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                                <!-- Pinned Tab 1: Live Task Output -->
+                                                <Button Classes="ide-tab" Classes.active="{Binding Terminal.IsTaskLogMode}"
+                                                        Height="40" Padding="10,0"
+                                                        Command="{Binding Terminal.SwitchToTaskLogCommand}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                        <Ellipse Width="7" Height="7" Fill="{DynamicResource IdeAccentBrush}" IsVisible="{Binding HasActiveTask}" VerticalAlignment="Center" />
+                                                        <TextBlock Text="实时任务输出" FontSize="12" VerticalAlignment="Center" />
+                                                        <Border Classes="ide-badge-danger" Padding="5,0" IsVisible="{Binding LiveErrorCount}">
+                                                            <TextBlock Text="{Binding LiveErrorCount}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeDangerTextBrush}" />
+                                                        </Border>
+                                                        <Border Classes="ide-badge-warning" Padding="5,0" IsVisible="{Binding LiveWarnCount}">
+                                                            <TextBlock Text="{Binding LiveWarnCount}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Button>
+
+                                                <Border Width="1" Height="16" Background="{DynamicResource IdeBorderStrongBrush}" Margin="4,0" VerticalAlignment="Center" />
+
+                                                <!-- Multi-Tab Interactive PTY Tabs -->
+                                                <ItemsControl ItemsSource="{Binding Terminal.Tabs}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" Spacing="2" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:TerminalTabItem">
+                                                            <Border BorderBrush="{DynamicResource IdeAccentBrush}"
+                                                                    BorderThickness="0,0,0,0"
+                                                                    Background="Transparent"
+                                                                    VerticalAlignment="Stretch">
+                                                                <Grid ColumnDefinitions="Auto,Auto">
+                                                                    <Button Grid.Column="0"
+                                                                            Classes="ide-tab"
+                                                                            Classes.active="{Binding IsSelected}"
+                                                                            Height="40"
+                                                                            Padding="10,0,6,0"
+                                                                            Click="OnSelectTerminalTabClicked">
+                                                                        <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                                            <Path Classes="ide-icon xs" Data="{StaticResource IconTerminal}" />
+                                                                            <TextBlock Text="{Binding Title}" Classes="ide-mono-sm" VerticalAlignment="Center" />
+                                                                            <Border Classes="ide-badge" Padding="4,0" IsVisible="{Binding IsExited}">
+                                                                                <TextBlock Text="已退出" FontSize="9.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                                                            </Border>
+                                                                        </StackPanel>
+                                                                    </Button>
+                                                                    <Button Grid.Column="1"
+                                                                            Classes="ide-ghost"
+                                                                            Padding="4,4"
+                                                                            VerticalAlignment="Center"
+                                                                            ToolTip.Tip="关闭终端标签"
+                                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Terminal.CloseTabCommand}"
+                                                                            CommandParameter="{Binding}">
+                                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconClose}" />
+                                                                    </Button>
+                                                                </Grid>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </ScrollViewer>
+
+                                        <!-- Right Compact Terminal Toolbar -->
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                            <Button Classes="ide-btn" Height="26" Padding="8,0"
+                                                    Command="{Binding OpenWorkspaceTerminalInPageCommand}"
+                                                    IsEnabled="{Binding IsConnected}"
+                                                    ToolTip.Tip="在工作区根目录新建 WSL PTY (Ctrl+Shift+T)">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                                    <TextBlock Text="工作区终端" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+                                            <Button Classes="ide-btn" Height="26" Padding="8,0"
+                                                    Command="{Binding OpenSourceTerminalInPageCommand}"
+                                                    IsEnabled="{Binding IsConnected}"
+                                                    ToolTip.Tip="在当前 OpenWrt 源码目录新建 WSL PTY">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                                    <TextBlock Text="源码终端" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <Border Classes="ide-badge" Padding="2,0" Height="26">
+                                                <StackPanel Orientation="Horizontal" Spacing="1">
+                                                    <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="缩小字号 (Ctrl+-)" Command="{Binding Terminal.ZoomOutCommand}">
+                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconZoomOut}" />
+                                                    </Button>
+                                                    <Button Classes="ide-ghost" Padding="4,2" ToolTip.Tip="重置字号 (Ctrl+0)" Command="{Binding Terminal.ZoomResetCommand}">
+                                                        <TextBlock Text="{Binding Terminal.TerminalFontSizeText}" Classes="ide-mono-sm" VerticalAlignment="Center" />
+                                                    </Button>
+                                                    <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="放大字号 (Ctrl+=)" Command="{Binding Terminal.ZoomInCommand}">
+                                                        <Path Classes="ide-icon xs" Data="{StaticResource IconZoomIn}" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Button Classes="ide-toggle" Classes.active="{Binding WrapLiveLog}"
+                                                    Height="26" Padding="8,0"
+                                                    IsVisible="{Binding Terminal.IsTaskLogMode}"
+                                                    ToolTip.Tip="切换长行自动换行 / 水平滚动"
+                                                    Command="{Binding ToggleWrapLiveLogCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconWrapText}" />
+                                                    <TextBlock Text="自动换行" FontSize="11.5" />
+                                                </StackPanel>
+                                            </Button>
+
+                                            <CheckBox Content="自动滚动" FontSize="11.5" Foreground="#B4BCCB" Margin="2,0" IsChecked="{Binding AutoScrollLiveLog}" IsVisible="{Binding Terminal.IsTaskLogMode}" VerticalAlignment="Center" />
+                                            <Button Classes="ide-btn" Height="26" Padding="9,0" Content="清空" Command="{Binding ClearLiveLogCommand}" IsVisible="{Binding Terminal.IsTaskLogMode}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Full-Screen Canvas: Live Task Output OR Interactive PTY -->
+                                <Panel Grid.Row="1">
+                                    <!-- Pinned Live Task Output Canvas -->
+                                    <Grid IsVisible="{Binding Terminal.IsTaskLogMode}" RowDefinitions="Auto,*">
+                                        <Border Grid.Row="0" Background="#13161E" BorderBrush="#232834" BorderThickness="0,0,0,1" Padding="10,5">
+                                            <Grid ColumnDefinitions="260,*,Auto" ColumnSpacing="10">
+                                                <TextBox Classes="ide-input"
+                                                         Height="26" MinHeight="26" Padding="8,2"
+                                                         PlaceholderText="高亮实时日志关键词…"
+                                                         Text="{Binding LiveLogSearchKeyword}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ActiveTaskTitle}" Classes="ide-mono-sm" Foreground="#8E98AB" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding LiveErrorCount, StringFormat='ERR {0}'}" Classes="ide-mono-sm" Foreground="{Binding LiveErrorStatusBrush}" />
+                                                    <TextBlock Text="{Binding LiveWarnCount, StringFormat='WARN {0}'}" Classes="ide-mono-sm" Foreground="{Binding LiveWarnStatusBrush}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+
+                                        <Panel Grid.Row="1">
+                                            <ListBox x:Name="LiveLogListBox"
+                                                     Classes="ide-log-viewer"
+                                                     ScrollViewer.HorizontalScrollBarVisibility="{Binding LiveLogHScroll}"
+                                                     ItemsSource="{Binding LiveLogLines}">
+                                                <ListBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:LiveLogLine">
+                                                        <ctrls:AnsiTextBlock RawLine="{Binding Text}"
+                                                                             HighlightTerm="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LiveLogSearchKeyword}"
+                                                                             HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                             HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                             FontFamily="{StaticResource MonoFont}"
+                                                                             FontSize="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Terminal.TerminalFontSize}"
+                                                                             TextWrapping="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LiveLogTextWrapping}" />
+                                                    </DataTemplate>
+                                                </ListBox.ItemTemplate>
+                                            </ListBox>
+
+                                            <StackPanel IsVisible="{Binding IsLiveLogEmpty}"
+                                                        VerticalAlignment="Center"
+                                                        HorizontalAlignment="Center"
+                                                        Spacing="8">
+                                                <Path Classes="ide-icon" Width="26" Height="26" Data="{StaticResource IconTerminal}" Opacity="0.35" />
+                                                <TextBlock Text="当前无实时任务输出" Foreground="#9BA4B5" FontSize="13" FontWeight="Medium" HorizontalAlignment="Center" />
+                                                <TextBlock Text="发起构建 / 流水线 / 同步任务后将在此实时流式展示，或点击上方新建交互式 WSL 终端" Foreground="#6B7487" FontSize="11.5" HorizontalAlignment="Center" />
+                                            </StackPanel>
+                                        </Panel>
+                                    </Grid>
+
+                                    <!-- Full-Screen Multi-Tab Interactive PTY Canvas -->
+                                    <Panel IsVisible="{Binding Terminal.IsTerminalMode}">
+                                        <ctrls:InteractiveTerminalControl x:Name="TerminalControl"
+                                                                          Session="{Binding Terminal.SelectedTab.Session}"
+                                                                          TerminalFontSize="{Binding Terminal.TerminalFontSize}" />
+                                        <Border HorizontalAlignment="Right"
+                                                VerticalAlignment="Bottom"
+                                                Margin="0,0,12,8"
+                                                Background="#CC14171E"
+                                                BorderBrush="#2A303E"
+                                                BorderThickness="1"
+                                                CornerRadius="4"
+                                                Padding="8,3"
+                                                IsHitTestVisible="False">
+                                            <TextBlock Text="Ctrl+Shift+C 复制 · Ctrl+Shift+V 粘贴 · Ctrl+=/- 缩放 · 支持 vim / htop / menuconfig"
+                                                       Classes="ide-mono-sm" FontSize="10.5" Foreground="#7A8499" />
+                                        </Border>
+                                    </Panel>
+                                </Panel>
+                            </Grid>
+
+                            <!-- ================= PAGE 6: ROUTER DEPLOY ================= -->
+                            <Grid IsVisible="{Binding IsDeployPage}">
+                                <views:RouterDeployView DataContext="{Binding RouterDeploy}" />
+                            </Grid>
+
+                            <!-- ================= PAGE 7: SETTINGS (Clean 2-Column 1-Screen Overview) ================= -->
+                            <Grid IsVisible="{Binding IsSettingsPage}" RowDefinitions="Auto,*">
+                                <Border Grid.Row="0" Classes="ide-header-bar">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Path Classes="ide-icon accent" Data="{StaticResource IconSettings}" />
+                                            <TextBlock Text="系统设置" Classes="ide-page-title" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <Button Classes="ide-btn" Content="立即停止 owbmd" Command="{Binding StopRemoteDaemonNowCommand}" IsEnabled="{Binding IsConnected}" />
+                                            <Button Classes="ide-primary" Command="{Binding SaveSettingsCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                                    <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconSave}" />
+                                                    <TextBlock Text="保存设置并同步" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+
+                                <ScrollViewer Grid.Row="1">
+                                    <Grid Margin="12" ColumnDefinitions="1*,1*" ColumnSpacing="12">
+                                        <!-- Left Column: Connection Profile Management -->
+                                        <Border Grid.Column="0" Classes="ide-flat-pane" Padding="14" VerticalAlignment="Top">
+                                            <StackPanel Spacing="10">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="连接 PROFILE 配置" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                    <Button Grid.Column="1" Classes="ide-btn" Command="{Binding AddNewConnectionProfileCommand}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                                            <TextBlock Text="新增远端连接" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="9" ColumnSpacing="10">
+                                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="配置名称" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="0" Grid.Column="1" Classes="ide-input" Text="{Binding EditProfileName}" />
+
+                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="连接模式" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <CheckBox Grid.Row="1" Grid.Column="1" Content="远端 Linux 主机（不勾选则自动管理本机 WSL）" FontSize="12" IsChecked="{Binding EditProfileIsRemote}" />
+
+                                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="WSL 发行版" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="2" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWslDistro}" IsEnabled="{Binding !EditProfileIsRemote}" />
+
+                                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="工作区根目录" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="3" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWorkspaceRoot}" />
+
+                                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="主机与端口" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <Grid Grid.Row="4" Grid.Column="1" ColumnDefinitions="*,108" ColumnSpacing="8">
+                                                        <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileHost}" />
+                                                        <NumericUpDown Grid.Column="1" Minimum="1" Maximum="65535" Value="{Binding EditProfilePort}" FormatString="0"
+                                                                       ShowButtonSpinner="False" FontFamily="{StaticResource MonoFont}" />
+                                                    </Grid>
+
+                                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="远端 Token" Classes="ide-muted" VerticalAlignment="Center" />
+                                                    <TextBox Grid.Row="5" Grid.Column="1" Classes="ide-input" PlaceholderText="本机 WSL 自动读取无需填写；远端留空保持原 Token" PasswordChar="●" Text="{Binding EditProfileTokenPlain}" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Right Column: Lifecycle + Appearance & Desktop Integration -->
+                                        <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top">
+                                            <Border Classes="ide-flat-pane" Padding="14">
+                                                <StackPanel Spacing="10">
+                                                    <TextBlock Text="窗口关闭与服务端生命周期" Classes="ide-section-label" />
+                                                    <Grid ColumnDefinitions="136,*" RowDefinitions="Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="关闭主窗口行为" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <ComboBox Grid.Row="0" Grid.Column="1" SelectedIndex="{Binding SelectedCloseBehaviorIndex}" HorizontalAlignment="Stretch">
+                                                            <ComboBoxItem Content="最小化到系统托盘（推荐日常使用）" />
+                                                            <ComboBoxItem Content="退出 GUI，后台跑完编译后再关 owbmd" />
+                                                            <ComboBoxItem Content="退出 GUI 并立即终止编译与 owbmd" />
+                                                            <ComboBoxItem Content="有运行中编译时弹窗询问（默认）" />
+                                                        </ComboBox>
+
+                                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="WSL 空闲退出 (分)" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <NumericUpDown Grid.Row="1" Grid.Column="1" Width="140" HorizontalAlignment="Left"
+                                                                       Minimum="0" Maximum="1440" Value="{Binding SettingsIdleTimeoutMinutes}" FormatString="0" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <Border Classes="ide-flat-pane" Padding="14">
+                                                <StackPanel Spacing="10">
+                                                    <TextBlock Text="外观主题、本地归档与桌面集成" Classes="ide-section-label" />
+                                                    <Grid ColumnDefinitions="136,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="10" ColumnSpacing="10">
+                                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="界面主题" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <ComboBox Grid.Row="0" Grid.Column="1" SelectedIndex="{Binding SelectedThemeIndex}" Width="210" HorizontalAlignment="Left">
+                                                            <ComboBoxItem Content="跟随 Windows 系统" />
+                                                            <ComboBoxItem Content="清爽浅色模式" />
+                                                            <ComboBoxItem Content="碳黑深色模式（默认）" />
+                                                        </ComboBox>
+
+                                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="本地日志归档目录" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                            <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding SettingsLogsDirectory}" />
+                                                            <Button Grid.Column="1" Classes="ide-btn" Content="打开目录" Command="{Binding OpenLocalLogsDirectoryCommand}" />
+                                                        </Grid>
+
+                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="桌面集成" Classes="ide-muted" VerticalAlignment="Top" Margin="0,4,0,0" />
+                                                        <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+                                                            <CheckBox Content="任务完成 / 失败时推送 Windows Toast 通知" FontSize="12" IsChecked="{Binding SettingsEnableToast}" />
+                                                            <CheckBox Content="连接后自动拉取 CLI 日志到本地并清理 WSL 旧副本" FontSize="12" IsChecked="{Binding SettingsAutoSyncCliLogs}" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
+                                    </Grid>
+                                </ScrollViewer>
+                            </Grid>
+                        </Grid>
+                    </Grid>
+                </Grid>
+
+                <!-- 3. PERSISTENT 26px IDE STATUS BAR -->
+                <Border Grid.Row="2"
+                        Background="{DynamicResource IdeChromeBgBrush}"
+                        BorderBrush="{DynamicResource IdeBorderBrush}"
+                        BorderThickness="0,1,0,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <!-- Left: Connection State + Reconnect/Refresh + Active Task Direct Jump -->
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                            <Button Classes="ide-statusbar-btn"
+                                    ToolTip.Tip="点击重新连接当前 Profile"
+                                    Command="{Binding ConnectSelectedProfileCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding ConnectionDotBrush}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding ConnectionStatusText}" Classes="ide-mono-sm" MaxWidth="290" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="ide-statusbar-btn"
+                                    ToolTip.Tip="刷新工作区状态 (F5)"
+                                    Command="{Binding RefreshAllCommand}"
+                                    IsEnabled="{Binding IsConnected}">
+                                <Path Classes="ide-icon xs" Data="{StaticResource IconRefresh}" />
+                            </Button>
+
+                            <Border Width="1" Height="13" Background="{DynamicResource IdeBorderBrush}" VerticalAlignment="Center" />
+
+                            <Button Classes="ide-statusbar-btn"
+                                    ToolTip.Tip="点击直达「终端与输出 → 实时任务输出」 (Ctrl+`)"
+                                    Command="{Binding OpenTerminalPageForLiveOutputCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon xs accent" Data="{StaticResource IconTerminal}" />
+                                    <TextBlock Text="{Binding ActiveTaskTitle}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextPrimaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Width="1" Height="13" Background="{DynamicResource IdeBorderBrush}" VerticalAlignment="Center"
+                                    IsVisible="{Binding Kconfig.IsBackgroundReloading}" />
+
+                            <Button Classes="ide-statusbar-btn"
+                                    IsVisible="{Binding Kconfig.IsBackgroundReloading}"
+                                    ToolTip.Tip="正在后台自动重解析 Kconfig，点击前往配置菜单"
+                                    Command="{Binding NavigateToCommand}" CommandParameter="kconfig">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon xs accent" Data="{StaticResource IconSliders}" />
+                                    <TextBlock Text="{Binding Kconfig.BackgroundReloadStatusText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeAccentTextBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <!-- Right: Live Error/Warn + Monospace Telemetry + Theme Quick Toggle -->
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
+                            <Button Classes="ide-statusbar-btn"
+                                    ToolTip.Tip="查看实时输出中的错误与警告"
+                                    Command="{Binding OpenTerminalPageForLiveOutputCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding LiveErrorCount, StringFormat='E:{0}'}" Classes="ide-mono-sm" Foreground="{Binding LiveErrorStatusBrush}" />
+                                    <TextBlock Text="{Binding LiveWarnCount, StringFormat='W:{0}'}" Classes="ide-mono-sm" Foreground="{Binding LiveWarnStatusBrush}" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Width="1" Height="13" Background="{DynamicResource IdeBorderBrush}" VerticalAlignment="Center" />
+
+                            <Border Padding="8,0" VerticalAlignment="Center" ToolTip.Tip="{Binding MetricsDetailText}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconCpu}" />
+                                    <TextBlock Text="{Binding MetricsSummaryText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Width="1" Height="13" Background="{DynamicResource IdeBorderBrush}" VerticalAlignment="Center" />
+
+                            <Button Classes="ide-statusbar-btn"
+                                    ToolTip.Tip="快速切换深色 / 浅色主题"
+                                    Command="{Binding ToggleThemeCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconSun}" IsVisible="{Binding IsDarkTheme}" />
+                                    <Path Classes="ide-icon xs" Data="{StaticResource IconMoon}" IsVisible="{Binding !IsDarkTheme}" />
+                                    <TextBlock Text="{Binding ThemeToggleLabel}" FontSize="11" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ================= OVERLAY 1: JETBRAINS-STYLE ENVIRONMENT MODAL (Sources & 110+ Platforms) ================= -->
+            <Grid x:Name="EnvModalOverlay" IsVisible="{Binding IsEnvironmentModalOpen}" Background="{DynamicResource IdeBackdropBrush}" PointerPressed="OnEnvBackdropPressed">
+                <Border x:Name="EnvModalCard"
+                        Classes="ide-modal"
+                        MaxWidth="1040"
+                        MaxHeight="660"
+                        Margin="40,48"
+                        RenderTransformOrigin="50%,50%"
+                        PointerPressed="OnModalSurfacePressed">
+                    <Grid RowDefinitions="44,*">
+                        <!-- Modal Header -->
+                        <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="14,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon accent" Data="{StaticResource IconGitBranch}" />
+                                    <TextBlock Text="源码目标与硬件平台管理" Classes="ide-page-title" />
+                                    <Border Classes="ide-badge-accent">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <TextBlock Text="{Binding CurrentOwbmTarget}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                            <TextBlock Text="/" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                            <TextBlock Text="{Binding CurrentOwrtTarget}" Classes="ide-mono-sm" FontWeight="SemiBold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Border Classes="ide-kbd">
+                                        <TextBlock Text="Esc" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                    </Border>
+                                    <Button Classes="ide-ghost" Padding="6,4" Command="{Binding CloseEnvironmentModalCommand}" ToolTip.Tip="关闭 (Esc)">
+                                        <Path Classes="ide-icon sm" Data="{StaticResource IconClose}" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- Modal 2-Column Body with GridSplitter -->
+                        <Grid Grid.Row="1" Margin="12" ColumnDefinitions="360,Auto,*">
+                            <!-- Left: Source Targets (targets/) CRUD + Export/Import -->
+                            <Border Grid.Column="0" Classes="ide-flat-pane" Padding="10">
+                                <ScrollViewer>
+                                    <StackPanel Spacing="10">
+                                        <TextBlock Text="源码目标 (TARGETS/)" Classes="ide-section-label" />
+
+                                        <ListBox Classes="ide-list"
+                                                 MaxHeight="220"
+                                                 Padding="0,0,8,0"
+                                                 ItemsSource="{Binding SourceTargets}"
+                                                 SelectedItem="{Binding SelectedSourceTarget}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="proto:SourceTargetDto">
+                                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,6,0">
+                                                        <StackPanel Spacing="2">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding Name}" Classes="ide-mono" FontWeight="SemiBold" />
+                                                                <Border Classes="ide-badge-accent" IsVisible="{Binding IsCurrent}">
+                                                                    <TextBlock Text="当前" FontSize="10" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                                                </Border>
+                                                                <Border Classes="ide-badge" IsVisible="{Binding IsTemplate}">
+                                                                    <TextBlock Text="模板" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                                                </Border>
+                                                            </StackPanel>
+                                                            <TextBlock Text="{Binding ArchivedPlatformCount, StringFormat='已存档平台: {0}'}" Classes="ide-subtle" />
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                            <Button Classes="ide-btn" Padding="8,3" Content="切换"
+                                                                    IsVisible="{Binding !IsCurrent}"
+                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectSourceTargetCommand}"
+                                                                    CommandParameter="{Binding}"
+                                                                    IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanMutateWorkspace}" />
+                                                            <Button Classes="ide-ghost" Padding="5,3" ToolTip.Tip="删除目标"
+                                                                    IsVisible="{Binding !IsTemplate}"
+                                                                    IsEnabled="{Binding !IsCurrent}"
+                                                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteSourceTargetCommand}"
+                                                                    CommandParameter="{Binding}">
+                                                                <Path Classes="ide-icon xs" Data="{StaticResource IconTrash}" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+
+                                        <Border Height="1" Background="{DynamicResource IdeBorderBrush}" />
+
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="新建源码目标" Classes="ide-section-label" />
+                                            <TextBox Classes="ide-input" PlaceholderText="目标名称（如 openwrt-24）" Text="{Binding NewTargetName}" />
+                                            <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="Git 仓库 URL（留空用默认模板）" Text="{Binding NewTargetUrl}" />
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                                <TextBlock Text="分支" Classes="ide-subtle" VerticalAlignment="Center" />
+                                                <TextBox Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="master" Text="{Binding NewTargetRevision}" />
+                                                <Button Grid.Column="2" Classes="ide-primary" Content="创建"
+                                                        Command="{Binding CreateSourceTargetCommand}"
+                                                        IsEnabled="{Binding CanMutateWorkspace}" />
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <Border Height="1" Background="{DynamicResource IdeBorderBrush}" />
+
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="配置导出与恢复" Classes="ide-section-label" />
+                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
+                                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="backup/owbm-export" Text="{Binding BackupPathInput}" />
+                                                <Button Grid.Column="1" Classes="ide-btn" Content="导出" Command="{Binding ExportTargetsCommand}" IsEnabled="{Binding IsConnected}" />
+                                                <Button Grid.Column="2" Classes="ide-btn" Content="导入" Command="{Binding ImportTargetsCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+
+                            <GridSplitter Grid.Column="1" Classes="ide-splitter-v" />
+
+                            <!-- Right: 110+ OpenWrt Hardware Platforms Instant Filter -->
+                            <Border Grid.Column="2" Classes="ide-flat-pane" Padding="10">
+                                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <TextBlock Text="OPENWRT 硬件平台" Classes="ide-section-label" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding PlatformCountSummary}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="ide-btn" Content="保存当前存档" Command="{Binding SavePlatformArchiveCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                        <Button Grid.Column="2" Classes="ide-btn" Content="载入存档" Command="{Binding LoadPlatformArchiveCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                    </Grid>
+
+                                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                        <TextBox x:Name="EnvPlatformFilterBox"
+                                                 Classes="ide-input"
+                                                 FontFamily="{StaticResource MonoFont}"
+                                                 PlaceholderText="即时筛选平台名（如 mediatek / x86 / qualcommax）…"
+                                                 Text="{Binding PlatformFilter}" />
+                                        <CheckBox Grid.Column="1" Content="仅已存档" FontSize="12" IsChecked="{Binding ArchivedPlatformsOnly}" VerticalAlignment="Center" />
+                                        <CheckBox Grid.Column="2" Content="切换前自动保存" FontSize="12" IsChecked="{Binding SwitchSaveIfDirty}" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <ListBox Grid.Row="2" Classes="ide-list" Padding="0,0,10,6"
+                                             ItemsSource="{Binding Platforms}"
+                                             SelectedItem="{Binding SelectedPlatform}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate x:DataType="proto:PlatformDto">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,6,0">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Id}" Classes="ide-mono" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Border Classes="ide-badge-accent" IsVisible="{Binding IsCurrent}">
+                                                            <TextBlock Text="当前" FontSize="10" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                                        </Border>
+                                                        <Border Classes="ide-badge-success" IsVisible="{Binding Archived}">
+                                                            <TextBlock Text="已存档" FontSize="10" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Classes="ide-btn" Padding="9,3" Content="切换"
+                                                            IsVisible="{Binding !IsCurrent}"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).UsePlatformCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).CanMutateWorkspace}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ================= OVERLAY 2: GLOBAL COMMAND PALETTE (Ctrl+K) ================= -->
+            <Grid x:Name="CommandPaletteOverlay" IsVisible="{Binding IsCommandPaletteOpen}" Background="{DynamicResource IdeBackdropBrush}" PointerPressed="OnPaletteBackdropPressed">
+                <Border x:Name="CommandPaletteCard"
+                        Classes="ide-modal"
+                        Width="580"
+                        MaxHeight="460"
+                        VerticalAlignment="Top"
+                        HorizontalAlignment="Center"
+                        Margin="0,62,0,0"
+                        RenderTransformOrigin="50%,0%"
+                        PointerPressed="OnModalSurfacePressed">
+                    <Grid RowDefinitions="Auto,*">
+                        <Border Grid.Row="0" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="12,10">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                <Path Grid.Column="0" Classes="ide-icon accent" Data="{StaticResource IconSearch}" />
+                                <TextBox Grid.Column="1"
+                                         x:Name="CommandPaletteInput"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         FontSize="13.5"
+                                         Padding="0"
+                                         PlaceholderText="输入命令、页面、源码目标或硬件平台…"
+                                         Text="{Binding CommandPaletteQuery}"
+                                         KeyDown="OnCommandPaletteKeyDown" />
+                                <Border Grid.Column="2" Classes="ide-kbd">
+                                    <TextBlock Text="Esc" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <ListBox Grid.Row="1"
+                                 x:Name="CommandPaletteList"
+                                 Classes="ide-list"
+                                 MaxHeight="288"
+                                 Margin="6,6,6,8"
+                                 Padding="0,0,10,0"
+                                 ItemsSource="{Binding FilteredCommandPaletteItems}"
+                                 SelectedItem="{Binding SelectedCommandPaletteItem}"
+                                 DoubleTapped="OnCommandPaletteItemActivated">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CommandPaletteItem">
+                                    <Grid ColumnDefinitions="56,*,Auto" ColumnSpacing="10" Height="34" Margin="2,0,8,0">
+                                        <Border Grid.Column="0" Classes="ide-badge" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}" Classes="ide-subtle" FontSize="10.5" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Border Grid.Column="2" Classes="ide-kbd" IsVisible="{Binding Shortcut, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                                            <TextBlock Text="{Binding Shortcut}" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Panel>
+    </Border>
+</Window>

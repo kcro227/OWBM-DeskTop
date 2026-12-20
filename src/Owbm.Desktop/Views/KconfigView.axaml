@@ -1,0 +1,462 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             xmlns:proto="using:Owbm.Protocol"
+             xmlns:ctrls="using:Owbm.Desktop.Controls"
+             x:Class="Owbm.Desktop.Views.KconfigView"
+             x:DataType="vm:KconfigViewModel"
+             KeyDown="OnKconfigKeyDown">
+    <Grid RowDefinitions="Auto,Auto,*">
+        <!-- 42px Compact Single-Row IDE Header -->
+        <Border Grid.Row="0" Classes="ide-header-bar">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Path Classes="ide-icon accent" Data="{StaticResource IconSliders}" />
+                    <TextBlock Text="配置菜单 (Kconfig)" Classes="ide-page-title" />
+                    <Border Classes="ide-badge-warning" IsVisible="{Binding IsDirty}">
+                        <TextBlock Text="未存档修改" FontSize="11" Foreground="{DynamicResource IdeWarningTextBrush}" FontWeight="SemiBold" />
+                    </Border>
+                    <Border Classes="ide-badge-accent" IsVisible="{Binding IsBackgroundReloading}">
+                        <TextBlock Text="{Binding BackgroundReloadStatusText}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                    </Border>
+                    <Border Classes="ide-badge-success" IsVisible="{Binding HasCopiedNotice}">
+                        <TextBlock Text="{Binding CopiedNotice}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                    </Border>
+                </StackPanel>
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding SessionSummary}"
+                           Classes="ide-subtle ide-mono-sm"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="6,0" />
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Border Classes="ide-badge" Padding="2,1">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="缩小字号 (Ctrl+-)" Command="{Binding ZoomOutCommand}">
+                                <Path Classes="ide-icon xs" Data="{StaticResource IconZoomOut}" />
+                            </Button>
+                            <Button Classes="ide-ghost" Padding="4,2" ToolTip.Tip="重置字号 (Ctrl+0)" Command="{Binding ZoomResetCommand}">
+                                <TextBlock Text="{Binding FontSizeText}" Classes="ide-mono-sm" VerticalAlignment="Center" />
+                            </Button>
+                            <Button Classes="ide-ghost" Padding="5,2" ToolTip.Tip="放大字号 (Ctrl+=)" Command="{Binding ZoomInCommand}">
+                                <Path Classes="ide-icon xs" Data="{StaticResource IconZoomIn}" />
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                    <Button Classes="ide-btn" Content="加载" Command="{Binding OpenSessionCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <Button Classes="ide-btn" Content="重解析" Command="{Binding ReloadSessionForceCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <Button Classes="ide-btn" Content="olddefconfig" Command="{Binding SyncOlddefconfigCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <Button Classes="ide-btn" Content="放弃" Command="{Binding DiscardChangesCommand}" IsEnabled="{Binding IsDirty}" />
+                    <Button Classes="ide-primary" Command="{Binding SaveArchiveCommand}" IsEnabled="{Binding IsLoaded}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <Path Classes="ide-icon sm on-accent" Data="{StaticResource IconSave}" />
+                            <TextBlock Text="保存存档" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Incremental Diff Feedback Banner -->
+        <ui:FAInfoBar Grid.Row="1"
+                      Margin="12,8,12,0"
+                      IsOpen="{Binding HasDiffSummary}"
+                      Severity="Success"
+                      Title="已写入源码 .config"
+                      Message="{Binding LastDiffSummary}"
+                      IsClosable="True" />
+
+        <!-- Draggable 2-Pane Modern Kconfig Studio (Directory Tree lives in VS Code Primary Side Bar) -->
+        <Grid x:Name="KconfigContentGrid" Grid.Row="2" Margin="10" ColumnDefinitions="*,Auto,330">
+            <!-- Left/Center Pane: Search + Filter Pills + Breadcrumbs + Structured Options -->
+            <Border Grid.Column="0" Classes="ide-flat-pane" Padding="10">
+                <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
+                    <!-- Row 0: Search + Filter Strip -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="6">
+                        <TextBox x:Name="SearchBox"
+                                 Classes="ide-input"
+                                 PlaceholderText="搜索包名、CONFIG_ 符号或说明 (/)…"
+                                 Text="{Binding SearchQuery}" />
+                        <CheckBox Grid.Column="1" Content="含隐藏" FontSize="11.5" IsChecked="{Binding IncludeHiddenInSearch}" VerticalAlignment="Center" Margin="2,0" />
+                        <Button Grid.Column="2" Classes="ide-primary" Command="{Binding SearchCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconSearch}" />
+                                <TextBlock Text="搜索" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="3" Classes="ide-btn" Content="清除" Command="{Binding ClearSearchCommand}" IsVisible="{Binding IsSearchMode}" />
+
+                        <!-- Filter Pills -->
+                        <Border Grid.Column="4" Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="2">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="ide-toggle" Classes.active="{Binding IsFilterAll}" BorderThickness="0" Padding="8,3" Content="全部" Command="{Binding SetFilterModeCommand}" CommandParameter="all" />
+                                <Button Classes="ide-toggle" Classes.active="{Binding IsFilterEnabled}" BorderThickness="0" Padding="8,3" Content="已启用" Command="{Binding SetFilterModeCommand}" CommandParameter="enabled" />
+                                <Button Classes="ide-toggle" Classes.active="{Binding IsFilterModified}" BorderThickness="0" Padding="8,3" Content="{Binding ModifiedFilterLabel}" Command="{Binding SetFilterModeCommand}" CommandParameter="modified" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Row 1: Clean Breadcrumb Navigation -->
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Breadcrumbs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="proto:KconfigBreadcrumbDto">
+                                    <StackPanel Orientation="Horizontal" Spacing="2">
+                                        <Button Classes="ide-ghost"
+                                                Padding="6,2"
+                                                FontSize="11.5"
+                                                Content="{Binding Title}"
+                                                Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).NavigateMenuCommand}"
+                                                CommandParameter="{Binding MenuId}" />
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconChevronRight}" Opacity="0.45" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Row 2: Clean Wrapping Sub-Category Pills (Only inside non-root nodes with both options & submenus) -->
+                    <ItemsControl Grid.Row="2"
+                                  IsVisible="{Binding ShowCompactSubmenuStrip}"
+                                  ItemsSource="{Binding CurrentSubmenus}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:KconfigSubmenuTile">
+                                <Button Classes="ide-btn"
+                                        Padding="8,3"
+                                        Margin="0,0,6,5"
+                                        Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).NavigateMenuCommand}"
+                                        CommandParameter="{Binding MenuId}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs accent" Data="{StaticResource IconFolder}" />
+                                        <TextBlock Text="{Binding Title}" FontSize="11.5" FontWeight="Medium" />
+                                        <TextBlock Text="{Binding CountText}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Row 3: Main Canvas (Structured Options List OR Clean Sub-Category Directory when folder has no direct items) -->
+                    <Panel Grid.Row="3">
+                        <!-- Structured Options List (Zero menuconfig dots, Semantic Tri-State Pills, Copy Symbol) -->
+                        <ListBox Classes="ide-list"
+                                 IsVisible="{Binding VisibleItems.Count}"
+                                 Padding="0,0,10,4"
+                                 ItemsSource="{Binding VisibleItems}"
+                                 SelectedItem="{Binding SelectedItem}"
+                                 DoubleTapped="OnOptionDoubleTapped">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:KconfigRowItem">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="0,0,4,0">
+                                        <!-- Semantic Tri-State Pill Toggle -->
+                                        <Button Grid.Column="0"
+                                                Classes="kcfg-pill"
+                                                Classes.y="{Binding IsBuiltIn}"
+                                                Classes.m="{Binding IsModule}"
+                                                Classes.locked="{Binding IsLocked}"
+                                                Classes.scalar="{Binding IsScalar}"
+                                                Classes.off="{Binding IsOff}"
+                                                ToolTip.Tip="{Binding PillToolTip}"
+                                                Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).ToggleItemCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                                <Path Classes="ide-icon xs warning" Data="{StaticResource IconLock}" IsVisible="{Binding IsLocked}" />
+                                                <TextBlock Text="{Binding StateLabel}" Classes="ide-mono-sm" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </Button>
+
+                                        <!-- Dot-Stripped Two-Segment Structured Title + Description + CONFIG_ Symbol -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2" ClipToBounds="True">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <Ellipse Grid.Column="0" Width="6" Height="6" Fill="{DynamicResource IdeAccentBrush}" IsVisible="{Binding IsSessionModified}" VerticalAlignment="Center" ToolTip.Tip="本次会话已修改" />
+                                                <ctrls:HighlightTextBlock Grid.Column="1"
+                                                                          IsVisible="{Binding !HasDescription}"
+                                                                          SourceText="{Binding DisplayTitle}"
+                                                                          HighlightTerm="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).ActiveHighlightTerm}"
+                                                                          HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                          HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                          FontSize="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).FontSize}"
+                                                                          FontWeight="SemiBold"
+                                                                          TextTrimming="CharacterEllipsis" />
+                                                <Grid Grid.Column="1" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HasDescription}">
+                                                    <ctrls:HighlightTextBlock Grid.Column="0"
+                                                                              MaxWidth="260"
+                                                                              SourceText="{Binding DisplayTitle}"
+                                                                              HighlightTerm="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).ActiveHighlightTerm}"
+                                                                              HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                              HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                              FontSize="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).FontSize}"
+                                                                              FontWeight="SemiBold"
+                                                                              TextTrimming="CharacterEllipsis" />
+                                                    <ctrls:HighlightTextBlock Grid.Column="1"
+                                                                              SourceText="{Binding DisplayDescription}"
+                                                                              HighlightTerm="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).ActiveHighlightTerm}"
+                                                                              HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                              HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                              FontSize="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).SymbolFontSize}"
+                                                                              Foreground="{DynamicResource IdeTextSecondaryBrush}"
+                                                                              VerticalAlignment="Center"
+                                                                              TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </Grid>
+                                            <ctrls:HighlightTextBlock SourceText="{Binding FullSymbol}"
+                                                                      HighlightTerm="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).ActiveHighlightTerm}"
+                                                                      HighlightBackground="{DynamicResource IdeHighlightBgBrush}"
+                                                                      HighlightForeground="{DynamicResource IdeHighlightFgBrush}"
+                                                                      FontFamily="{StaticResource MonoFont}"
+                                                                      FontSize="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).SymbolFontSize}"
+                                                                      Foreground="{DynamicResource IdeTextMutedBrush}"
+                                                                      TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+
+                                        <!-- Copy CONFIG_XXX Button + Kind Tag -->
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                            <Border Classes="ide-badge" Padding="5,1">
+                                                <TextBlock Text="{Binding Kind}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                            </Border>
+                                            <Button Classes="ide-ghost"
+                                                    Padding="5,4"
+                                                    ToolTip.Tip="复制 CONFIG_ 符号名"
+                                                    Click="OnCopyRowSymbolClicked">
+                                                <Path Classes="ide-icon xs" Data="{StaticResource IconCopy}" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- Clean Folder Sub-Categories View (when a category node contains only submenus) -->
+                        <ScrollViewer IsVisible="{Binding ShowFolderSubmenuCards}" Padding="0,0,8,4">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="子菜单分类（也可在左侧目录树直接展开）" Classes="ide-section-label" Margin="2,2" />
+                                <ItemsControl ItemsSource="{Binding CurrentSubmenus}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:KconfigSubmenuTile">
+                                            <Button Classes="ide-stage-node"
+                                                    Margin="0,0,0,5"
+                                                    Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).NavigateMenuCommand}"
+                                                    CommandParameter="{Binding MenuId}">
+                                                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                                    <Path Grid.Column="0" Classes="ide-icon sm accent" Data="{StaticResource IconFolder}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5" FontWeight="Medium" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <Border Grid.Column="2" Classes="ide-badge">
+                                                        <TextBlock Text="{Binding CountText}" Classes="ide-mono-sm" FontSize="10.5" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                    </Border>
+                                                    <Path Grid.Column="3" Classes="ide-icon xs" Data="{StaticResource IconChevronRight}" />
+                                                </Grid>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <!-- Clean Empty State -->
+                        <StackPanel IsVisible="{Binding IsEmptyFilteredList}"
+                                    VerticalAlignment="Center"
+                                    HorizontalAlignment="Center"
+                                    Spacing="6">
+                            <Path Classes="ide-icon" Width="22" Height="22" Data="{StaticResource IconFilter}" Opacity="0.4" />
+                            <TextBlock Text="当前筛选条件下无匹配配置项" Classes="ide-subtle" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Panel>
+
+                    <!-- Row 4: Inline Scalar Value Editor -->
+                    <Border Grid.Row="4"
+                            IsVisible="{Binding IsSelectedScalar}"
+                            Background="{DynamicResource IdeSubtleBgBrush}"
+                            BorderBrush="{DynamicResource IdeBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            Padding="10,7">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <TextBlock Text="标量值" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="12" />
+                            <TextBox Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding ScalarEditValue}" PlaceholderText="输入字符串 / 整数 / 十六进制值…" />
+                            <Button Grid.Column="2" Classes="ide-primary" Content="应用写入" Command="{Binding ApplyScalarValueCommand}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <GridSplitter x:Name="InspectorSplitter" Grid.Column="1" Classes="ide-splitter-v" DragCompleted="OnInspectorSplitterDragCompleted" />
+
+            <!-- Right Pane: Package-Manager-Style Dependency Inspector -->
+            <Border Grid.Column="2" Classes="ide-flat-pane" Padding="12">
+                <Panel>
+                    <ScrollViewer IsVisible="{Binding HasInspectorDetail}" Padding="0,0,6,0">
+                        <StackPanel Spacing="12">
+                            <!-- Title + Description + Copyable CONFIG_ Chip -->
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="{Binding InspectorTitle}" FontSize="14.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding InspectorDescription}"
+                                           IsVisible="{Binding HasInspectorDescription}"
+                                           Classes="ide-muted"
+                                           FontSize="12"
+                                           TextWrapping="Wrap" />
+
+                                <Button Classes="ide-ghost"
+                                        HorizontalAlignment="Left"
+                                        Padding="6,3"
+                                        Margin="-6,2,0,0"
+                                        ToolTip.Tip="点击复制 CONFIG_ 符号名"
+                                        Click="OnCopyInspectorSymbolClicked">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{Binding InspectorFullSymbol}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        <Path Classes="ide-icon xs accent" Data="{StaticResource IconCopy}" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
+                            <!-- Semantic State + Kind + Value Pills -->
+                            <WrapPanel Orientation="Horizontal">
+                                <Border Classes="ide-badge-success" Margin="0,0,6,4" IsVisible="{Binding InspectorIsBuiltIn}">
+                                    <TextBlock Text="{Binding InspectorStateLabel}" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                                </Border>
+                                <Border Classes="ide-badge-accent" Margin="0,0,6,4" IsVisible="{Binding InspectorIsModule}">
+                                    <TextBlock Text="{Binding InspectorStateLabel}" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                </Border>
+                                <Border Classes="ide-badge-warning" Margin="0,0,6,4" IsVisible="{Binding InspectorIsLocked}">
+                                    <TextBlock Text="{Binding InspectorStateLabel}" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                </Border>
+                                <Border Classes="ide-badge" Margin="0,0,6,4" IsVisible="{Binding InspectorIsOff}">
+                                    <TextBlock Text="{Binding InspectorStateLabel}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                </Border>
+                                <Border Classes="ide-badge" Margin="0,0,6,4">
+                                    <TextBlock Text="{Binding InspectorDetail.Item.Kind}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                </Border>
+                                <Border Classes="ide-badge" Margin="0,0,6,4">
+                                    <TextBlock Text="{Binding InspectorDetail.Item.Value, StringFormat='值: {0}'}" Classes="ide-mono-sm" />
+                                </Border>
+                            </WrapPanel>
+
+                            <ui:FAInfoBar IsOpen="{Binding HasLockReason}"
+                                          Severity="Warning"
+                                          Title="依赖锁定"
+                                          Message="{Binding InspectorDetail.Item.LockReason}"
+                                          IsClosable="False" />
+
+                            <!-- Depends On (Tag Chips) -->
+                            <StackPanel Spacing="5" IsVisible="{Binding HasDependsText}">
+                                <TextBlock Text="DEPENDS ON" Classes="ide-section-label" />
+                                <ItemsControl ItemsSource="{Binding DependsTokens}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Classes="ide-badge" Margin="0,0,5,5" Padding="7,3">
+                                                <TextBlock Text="{Binding}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextWrapping="Wrap" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Active Selectors (Amber Clickable Chips) -->
+                            <StackPanel Spacing="5" IsVisible="{Binding HasActiveSelectors}">
+                                <TextBlock Text="被强制选中 (SELECTED BY)" Classes="ide-section-label" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                <ItemsControl ItemsSource="{Binding InspectorDetail.ActiveSelectors}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="proto:KconfigSymbolRefDto">
+                                            <Button Classes="kcfg-chip warn"
+                                                    ToolTip.Tip="{Binding Prompt}"
+                                                    Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).JumpToSymbolRefCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="{Binding Symbol}" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Selects (Blue Clickable Chips) -->
+                            <StackPanel Spacing="5" IsVisible="{Binding HasSelects}">
+                                <TextBlock Text="联动选中 (SELECTS)" Classes="ide-section-label" />
+                                <ItemsControl ItemsSource="{Binding InspectorDetail.Selects}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="proto:KconfigSymbolRefDto">
+                                            <Button Classes="kcfg-chip accent"
+                                                    ToolTip.Tip="{Binding Prompt}"
+                                                    Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).JumpToSymbolRefCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="{Binding Symbol}" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <!-- Reverse Selects (Subtle Clickable Chips) -->
+                            <StackPanel Spacing="5" IsVisible="{Binding HasRevSelects}">
+                                <TextBlock Text="反向依赖源 (REV SELECTS)" Classes="ide-section-label" />
+                                <ItemsControl ItemsSource="{Binding InspectorDetail.RevSelects}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="proto:KconfigSymbolRefDto">
+                                            <Button Classes="kcfg-chip"
+                                                    ToolTip.Tip="{Binding Prompt}"
+                                                    Command="{Binding $parent[UserControl].((vm:KconfigViewModel)DataContext).JumpToSymbolRefCommand}"
+                                                    CommandParameter="{Binding}">
+                                                <TextBlock Text="{Binding Symbol}" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+
+                            <Border Height="1" Background="{DynamicResource IdeBorderBrush}" />
+
+                            <!-- Reflowed Help Section -->
+                            <StackPanel Spacing="5">
+                                <TextBlock Text="HELP" Classes="ide-section-label" />
+                                <TextBlock Text="{Binding FormattedHelpText}"
+                                           Classes="ide-muted"
+                                           FontSize="12"
+                                           LineHeight="19"
+                                           TextWrapping="Wrap" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <StackPanel IsVisible="{Binding !HasInspectorDetail}"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="6">
+                        <Path Classes="ide-icon" Width="22" Height="22" Data="{StaticResource IconSliders}" Opacity="0.4" />
+                        <TextBlock Text="选中任意配置项查看依赖与帮助" Classes="ide-subtle" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

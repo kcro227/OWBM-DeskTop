@@ -1,0 +1,243 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             xmlns:proto="using:Owbm.Protocol"
+             x:Class="Owbm.Desktop.Views.PipelinesView"
+             x:DataType="vm:PipelinesViewModel">
+    <!-- Hosted cleanly under MainWindow's single flat 5-tab "扩展与自动化" header -->
+    <Grid Margin="10">
+        <!-- SUBTAB 0: PIPELINES (With Draggable Splitter) -->
+        <Grid IsVisible="{Binding IsPipelinesSubTab}" ColumnDefinitions="290,Auto,*">
+            <!-- Left: Configured Pipelines + Built-in Templates -->
+            <Grid Grid.Column="0" RowDefinitions="1.35*,Auto,1*">
+                <Border Grid.Row="0" Classes="ide-flat-pane" Padding="10">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="已配置流水线" Classes="ide-section-label" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="ide-primary" Padding="8,3" Command="{Binding AddNewPipelineCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="4">
+                                    <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlus}" />
+                                    <TextBlock Text="新建" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding Pipelines}" SelectedItem="{Binding SelectedPipeline}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditablePipeline">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" Classes="ide-subtle" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" Classes="ide-badge-accent">
+                                            <TextBlock Text="{Binding TriggerBadge}" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="ide-primary" Content="保存全部" Command="{Binding SaveAllPipelinesCommand}" />
+                            <Button Classes="ide-btn" Content="删除选中" Command="{Binding DeleteSelectedPipelineCommand}" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <GridSplitter Grid.Row="1" Classes="ide-splitter-h" />
+
+                <Border Grid.Row="2" Classes="ide-flat-pane" Padding="10">
+                    <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                        <TextBlock Text="内置流水线模板" Classes="ide-section-label" />
+                        <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding Templates}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="proto:PipelineDto">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{Binding Name}" FontWeight="Medium" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" Classes="ide-subtle" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="ide-btn" Padding="8,3" Content="导入"
+                                                Command="{Binding $parent[UserControl].((vm:PipelinesViewModel)DataContext).ImportTemplateCommand}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Classes="ide-splitter-v" />
+
+            <!-- Right: Selected Pipeline Editor -->
+            <Border Grid.Column="2" Classes="ide-flat-pane" Padding="12">
+                <Panel>
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10" IsVisible="{Binding SelectedPipeline, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <StackPanel Grid.Row="0" Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Classes="ide-input" PlaceholderText="流水线名称" Text="{Binding SelectedPipeline.Name}" FontSize="13.5" FontWeight="SemiBold" />
+                                <Button Grid.Column="1" Classes="ide-primary" Command="{Binding RunSelectedPipelineCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlay}" />
+                                        <TextBlock Text="保存并运行" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                            <Grid ColumnDefinitions="*,185,200,Auto" ColumnSpacing="8">
+                                <TextBox Classes="ide-input" PlaceholderText="描述说明" Text="{Binding SelectedPipeline.Description}" />
+                                <ComboBox Grid.Column="1" SelectedIndex="{Binding SelectedPipeline.TriggerIndex}" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="手动触发" />
+                                    <ComboBoxItem Content="构建前 (PreBuild)" />
+                                    <ComboBoxItem Content="构建成功后 (PostSuccess)" />
+                                    <ComboBoxItem Content="构建结束后 (PostAlways)" />
+                                </ComboBox>
+                                <TextBox Grid.Column="2" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="适用平台（留空全部）" Text="{Binding SelectedPipeline.TargetsCsv}" />
+                                <CheckBox Grid.Column="3" Content="启用" FontSize="12" IsChecked="{Binding SelectedPipeline.Enabled}" VerticalAlignment="Center" />
+                            </Grid>
+                        </StackPanel>
+
+                        <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding SelectedPipeline.Steps}" SelectedItem="{Binding SelectedStep}">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditablePipelineStep">
+                                    <Border Padding="8,6" Margin="0,2" Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5">
+                                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" RowSpacing="6">
+                                            <CheckBox Grid.Row="0" Grid.Column="0" IsChecked="{Binding Enabled}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <TextBox Width="170" Classes="ide-input" Text="{Binding Name}" PlaceholderText="步骤名称" />
+                                                <Border Classes="ide-badge">
+                                                    <TextBlock Text="{Binding KindLabel}" FontSize="11" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                                </Border>
+                                                <TextBlock Text="{Binding LiveStatus}" Foreground="{DynamicResource IdeAccentTextBrush}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="0" Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                                <CheckBox Content="失败继续" FontSize="11.5" IsChecked="{Binding ContinueOnError}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                <Button Classes="ide-ghost" Padding="5,3" ToolTip.Tip="上移"
+                                                        Command="{Binding $parent[UserControl].((vm:PipelinesViewModel)DataContext).MoveStepUpCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconArrowUp}" />
+                                                </Button>
+                                                <Button Classes="ide-ghost" Padding="5,3" ToolTip.Tip="下移"
+                                                        Command="{Binding $parent[UserControl].((vm:PipelinesViewModel)DataContext).MoveStepDownCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconArrowDown}" />
+                                                </Button>
+                                                <Button Classes="ide-ghost" Padding="5,3" ToolTip.Tip="删除步骤"
+                                                        Command="{Binding $parent[UserControl].((vm:PipelinesViewModel)DataContext).RemoveStepCommand}"
+                                                        CommandParameter="{Binding}">
+                                                    <Path Classes="ide-icon xs" Data="{StaticResource IconClose}" />
+                                                </Button>
+                                            </StackPanel>
+
+                                            <Grid Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="*,170" ColumnSpacing="8">
+                                                <TextBox Classes="ide-input" Text="{Binding Param1}" PlaceholderText="命令 / 脚本名 / 构建参数 / 软件包列表" FontFamily="{StaticResource MonoFont}" />
+                                                <TextBox Grid.Column="1" Classes="ide-input" Text="{Binding Param2}" PlaceholderText="附加参数（脚本用）" FontFamily="{StaticResource MonoFont}" />
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Border Grid.Row="2" Background="{DynamicResource IdeSubtleBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="8">
+                            <Grid ColumnDefinitions="155,150,*,Auto" ColumnSpacing="6">
+                                <ComboBox Grid.Column="0" SelectedIndex="{Binding NewStepKindIndex}" HorizontalAlignment="Stretch">
+                                    <ComboBoxItem Content="下载/更新源码" />
+                                    <ComboBoxItem Content="拉取安装 Feeds" />
+                                    <ComboBoxItem Content="make defconfig" />
+                                    <ComboBoxItem Content="make download" />
+                                    <ComboBoxItem Content="编译固件" />
+                                    <ComboBoxItem Content="自定义脚本" />
+                                    <ComboBoxItem Content="Shell 命令" />
+                                    <ComboBoxItem Content="安装自定义包" />
+                                </ComboBox>
+                                <TextBox Grid.Column="1" Classes="ide-input" PlaceholderText="步骤名" Text="{Binding NewStepName}" />
+                                <TextBox Grid.Column="2" Classes="ide-input" PlaceholderText="命令 / 脚本名 / 参数（支持 $OWBM_* 变量）" Text="{Binding NewStepParam1}" FontFamily="{StaticResource MonoFont}" />
+                                <Button Grid.Column="3" Classes="ide-primary" Command="{Binding AddStepToSelectedPipelineCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlus}" />
+                                        <TextBlock Text="添加步骤" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <StackPanel IsVisible="{Binding SelectedPipeline, Converter={x:Static ObjectConverters.IsNull}}"
+                                VerticalAlignment="Center"
+                                HorizontalAlignment="Center"
+                                Spacing="6">
+                        <Path Classes="ide-icon" Width="22" Height="22" Data="{StaticResource IconLayers}" Opacity="0.4" />
+                        <TextBlock Text="从左侧选择、新建或导入模板流水线" Classes="ide-subtle" />
+                    </StackPanel>
+                </Panel>
+            </Border>
+        </Grid>
+
+        <!-- SUBTAB 1: CUSTOM SCRIPTS (With Draggable Splitter) -->
+        <Grid IsVisible="{Binding IsScriptsSubTab}" ColumnDefinitions="260,Auto,*">
+            <Border Grid.Column="0" Classes="ide-flat-pane" Padding="10">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="目标脚本 (CUSTOM/)" Classes="ide-section-label" />
+                        <TextBlock Text="{Binding ScriptsDirText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                    <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding Scripts}" SelectedItem="{Binding SelectedScript}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="proto:CustomScriptDto">
+                                <StackPanel Spacing="2">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Text="{Binding FileName}" Classes="ide-mono" FontWeight="SemiBold" />
+                                        <Border Classes="ide-badge" Padding="5,0">
+                                            <TextBlock Text="{Binding Interpreter}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Description}" Classes="ide-subtle" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                        <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="patch.sh" Text="{Binding NewScriptName}" />
+                        <Button Grid.Column="1" Classes="ide-primary" Content="新建" Command="{Binding CreateNewScriptCommand}" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Classes="ide-splitter-v" />
+
+            <Border Grid.Column="2" Classes="ide-flat-pane" Padding="12">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Path Classes="ide-icon sm accent" Data="{StaticResource IconCode}" />
+                            <TextBlock Text="{Binding EditingScriptName}" Classes="ide-mono" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="ide-primary" Content="保存脚本" Command="{Binding SaveCurrentScriptCommand}" />
+                        <Button Grid.Column="2" Classes="ide-btn" Content="删除" Command="{Binding DeleteCurrentScriptCommand}" />
+                    </Grid>
+
+                    <TextBox Grid.Row="1"
+                             Classes="ide-code-editor"
+                             Text="{Binding EditingScriptContent}"
+                             AcceptsReturn="True"
+                             AcceptsTab="True"
+                             TextWrapping="NoWrap"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+                    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}"
+                                 PlaceholderText="运行参数（自动注入 $OWBM_ROOT / $OWBM_SRC_DIR / $OWBM_BIN_DIR 等变量）"
+                                 Text="{Binding ScriptRunArgs}" />
+                        <Button Grid.Column="1" Classes="ide-primary" Command="{Binding RunCurrentScriptCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPlay}" />
+                                <TextBlock Text="保存并运行" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

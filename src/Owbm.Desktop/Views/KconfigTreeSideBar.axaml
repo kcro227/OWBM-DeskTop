@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             x:Class="Owbm.Desktop.Views.KconfigTreeSideBar"
+             x:DataType="vm:KconfigViewModel">
+    <Grid RowDefinitions="42,*">
+        <!-- VS Code Side Bar Section Header (42px aligned with Main Canvas Header) -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource IdeChromeBgBrush}"
+                BorderBrush="{DynamicResource IdeBorderBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="10,0,6,0">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="2">
+                <TextBlock Text="KCONFIG 目录树" Classes="ide-section-label" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Classes="ide-ghost" Padding="5,3" ToolTip.Tip="全部折叠目录" Command="{Binding CollapseAllTreeCommand}">
+                    <Path Classes="ide-icon xs" Data="{StaticResource IconCollapseAll}" />
+                </Button>
+                <Button Grid.Column="2" Classes="ide-ghost" Padding="6,2" Content="根菜单" Command="{Binding NavigateMenuCommand}" CommandParameter="root" />
+            </Grid>
+        </Border>
+
+        <!-- VS Code File Explorer Multi-Level TreeView -->
+        <TreeView x:Name="MenuTree"
+                  Grid.Row="1"
+                  Classes="ide-tree"
+                  Padding="2,4,4,8"
+                  ItemsSource="{Binding TreeRoots}"
+                  SelectedItem="{Binding SelectedTreeNode}">
+            <TreeView.Styles>
+                <Style Selector="TreeViewItem" x:DataType="vm:KconfigTreeNodeViewModel">
+                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                </Style>
+            </TreeView.Styles>
+            <TreeView.ItemTemplate>
+                <TreeDataTemplate x:DataType="vm:KconfigTreeNodeViewModel" ItemsSource="{Binding Children}">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                        <Panel Grid.Column="0" Width="14" Height="14" VerticalAlignment="Center">
+                            <Path Classes="ide-icon sm"
+                                  IsVisible="{Binding IsFolderClosed}"
+                                  Data="{StaticResource IconFolder}"
+                                  Stroke="{DynamicResource IdeTextMutedBrush}"
+                                  StrokeThickness="1.5" />
+                            <Path Classes="ide-icon sm"
+                                  IsVisible="{Binding IsFolderOpen}"
+                                  Data="{StaticResource IconFolderOpen}"
+                                  Stroke="{DynamicResource IdeAccentTextBrush}"
+                                  StrokeThickness="1.55" />
+                            <Path Classes="ide-icon sm"
+                                  IsVisible="{Binding IsLeafFile}"
+                                  Data="{StaticResource IconFileSliders}"
+                                  Stroke="{DynamicResource IdeTextMutedBrush}"
+                                  StrokeThickness="1.45"
+                                  Opacity="0.82" />
+                        </Panel>
+                        <TextBlock Grid.Column="1"
+                                   Text="{Binding Title}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="2"
+                                   Text="{Binding EnabledItemCount}"
+                                   IsVisible="{Binding HasEnabledBadge}"
+                                   Classes="ide-mono-sm"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource IdeAccentTextBrush}"
+                                   Opacity="0.85"
+                                   Margin="4,0,2,0"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </TreeDataTemplate>
+            </TreeView.ItemTemplate>
+        </TreeView>
+    </Grid>
+</UserControl>

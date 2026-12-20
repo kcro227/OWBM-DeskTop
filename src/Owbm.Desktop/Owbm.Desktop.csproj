@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <RootNamespace>Owbm.Desktop</RootNamespace>
+    <AssemblyName>owbm-desktop</AssemblyName>
+    <!-- Default UseAppHost=false for `dotnet run` so it executes via Medium-Integrity dotnet.exe
+         even when the repo sits inside a Low-Integrity workspace directory (e.g. Codex sandbox ACL).
+         publish.ps1 explicitly passes -p:UseAppHost=true when producing standalone .exe builds. -->
+    <UseAppHost Condition="'$(UseAppHost)' == ''">false</UseAppHost>
+    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Owbm.Protocol\Owbm.Protocol.csproj" />
+    <ProjectReference Include="..\Owbm.Core\Owbm.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="FluentAvaloniaUI" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
+</Project>

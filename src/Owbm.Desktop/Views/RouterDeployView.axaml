@@ -1,0 +1,154 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             xmlns:proto="using:Owbm.Protocol"
+             xmlns:ctrls="using:Owbm.Desktop.Controls"
+             x:Class="Owbm.Desktop.Views.RouterDeployView"
+             x:DataType="vm:RouterDeployViewModel">
+    <Grid RowDefinitions="Auto,*">
+        <!-- 42px Single-Row IDE Header -->
+        <Border Grid.Row="0" Classes="ide-header-bar">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Path Classes="ide-icon accent" Data="{StaticResource IconRouter}" />
+                    <TextBlock Text="路由器安全部署" Classes="ide-page-title" />
+                    <Border Classes="ide-badge">
+                        <TextBlock Text="Windows 直连 SSH (SFTP/SCP/管道) · DPAPI 加密" FontSize="11" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                    </Border>
+                </StackPanel>
+
+                <TextBlock Grid.Column="1"
+                           Grid.ColumnSpan="2"
+                           Text="{Binding ProgressMessage}"
+                           Classes="ide-subtle ide-mono-sm"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Right"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </Border>
+
+        <!-- Full-Width 4-Step Safe Deploy Wizard + Console (Router Config lives in VS Code Primary Side Bar) -->
+        <Grid Grid.Row="1" Margin="10" RowDefinitions="Auto,Auto,Auto,Auto,*" RowSpacing="8">
+                <!-- Firmware Picker + Progress Bar -->
+                <Border Grid.Row="0" Classes="ide-flat-pane" Padding="10">
+                    <StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <TextBlock Text="待部署固件" Classes="ide-card-title" VerticalAlignment="Center" />
+                            <ComboBox Grid.Column="1"
+                                      ItemsSource="{Binding AvailableArtifacts}"
+                                      SelectedItem="{Binding SelectedArtifact}"
+                                      HorizontalAlignment="Stretch">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="proto:ArtifactDto">
+                                        <TextBlock Text="{Binding FileName}" Classes="ide-mono" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </Grid>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="4" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Step 1: Preflight -->
+                <Border Grid.Row="1" Classes="ide-flat-pane" Padding="10">
+                    <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Classes="ide-badge-accent">
+                                <TextBlock Text="01" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="1">
+                                <TextBlock Text="路由器在线预检（机型 / 版本 / /tmp 剩余空间）" Classes="ide-card-title" />
+                                <TextBlock Text="{Binding PreflightSummary}" Classes="ide-subtle ide-mono-sm" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <Button Grid.Column="2" Classes="ide-btn" Content="执行预检" Command="{Binding RunPreflightCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center" />
+                        </Grid>
+                        <ui:FAInfoBar IsOpen="{Binding HasPreflightWarnings}"
+                                      Severity="Error"
+                                      Title="检测到刷机风险警告"
+                                      Message="{Binding PreflightWarningsText}"
+                                      IsClosable="False" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Step 2 & 3: Upload & SHA256 Verify -->
+                <Border Grid.Row="2" Classes="ide-flat-pane" Padding="10">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Border Classes="ide-badge-accent">
+                            <TextBlock Text="02" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="上传固件 (SFTP / SCP / SSH 管道) 与远端 SHA256 严格比对" Classes="ide-card-title" />
+                            <TextBlock Text="{Binding VerifySummary}" Classes="ide-subtle ide-mono-sm" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="2" Classes="ide-primary" Command="{Binding UploadAndVerifyCommand}" IsEnabled="{Binding !IsBusy}" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconUpload}" />
+                                <TextBlock Text="上传并校验" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Step 4: Sysupgrade -->
+                <Border Grid.Row="3" Classes="ide-flat-pane" Padding="10">
+                    <StackPanel Spacing="7">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Border Classes="ide-badge-accent">
+                                <TextBlock Text="03" Classes="ide-mono-sm" FontWeight="Bold" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="执行 sysupgrade 刷机与重启恢复探活" Classes="ide-card-title" VerticalAlignment="Center" />
+                            <Button Grid.Column="2" Classes="ide-primary" Content="执行 sysupgrade"
+                                    Command="{Binding ExecuteSysupgradeCommand}"
+                                    IsEnabled="{Binding IsUploadVerified}" />
+                        </Grid>
+                        <WrapPanel Orientation="Horizontal">
+                            <CheckBox Content="干跑验证 (sysupgrade -T)" FontSize="12" IsChecked="{Binding TestOnlyDryRun}" Margin="0,0,16,2" />
+                            <CheckBox Content="保留配置（取消则传 -n）" FontSize="12" IsChecked="{Binding KeepConfig}" IsEnabled="{Binding !TestOnlyDryRun}" Margin="0,0,16,2" />
+                            <CheckBox Content="重启自动探活并通知" FontSize="12" IsChecked="{Binding WaitForRebootRecovery}" IsEnabled="{Binding !TestOnlyDryRun}" Margin="0,0,16,2" />
+                            <CheckBox Content="高风险选项" FontSize="12" IsChecked="{Binding ShowAdvancedForceOption}" Margin="0,0,10,2" />
+                        </WrapPanel>
+                        <Border IsVisible="{Binding ShowAdvancedForceOption}"
+                                Background="{DynamicResource IdeDangerTintBrush}"
+                                BorderBrush="{DynamicResource IdeDangerBrush}"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="10,5">
+                            <CheckBox Content="高风险：强制刷机 (-F)，仅在 100% 确认跨格式/元数据升级时启用"
+                                      FontSize="12"
+                                      IsChecked="{Binding ForceFlashFlag}"
+                                      Foreground="{DynamicResource IdeDangerTextBrush}" />
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Deploy Output Console -->
+                <Border Grid.Row="4" Classes="ide-flat-pane" Padding="0" ClipToBounds="True">
+                    <Grid RowDefinitions="Auto,*">
+                        <Border Grid.Row="0" Background="{DynamicResource IdeTerminalHeaderBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="10,5">
+                            <TextBlock Text="DEPLOY CONSOLE" Classes="ide-section-label" />
+                        </Border>
+                        <Panel Grid.Row="1" Background="{DynamicResource IdeTerminalBgBrush}">
+                            <ListBox Classes="ide-log-viewer"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ItemsSource="{Binding DeployLogs}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <ctrls:AnsiTextBlock RawLine="{Binding}"
+                                                             FontFamily="{StaticResource MonoFont}"
+                                                             FontSize="12"
+                                                             TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="就绪 — 执行「在线预检」或「上传并校验」后，SSH / SCP / 管道与 sysupgrade 实时记录将显示在此处"
+                                       IsVisible="{Binding !DeployLogs.Count}"
+                                       Classes="ide-subtle ide-mono-sm"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Panel>
+                    </Grid>
+                </Border>
+        </Grid>
+    </Grid>
+</UserControl>
