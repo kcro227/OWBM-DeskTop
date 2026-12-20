@@ -435,3 +435,169 @@ public sealed class SettingsStore
         File.WriteAllText(SettingsFilePath, json);
     }
 }
+
+public enum SettingsImportMode
+{
+    MergeProfilesAndRouters,
+    ReplaceAll
+}
+
+public sealed record SettingsFilePreview(
+    string FilePath,
+    int ProfileCount,
+    int RouterCount,
+    ThemePreference Theme,
+    CloseBehavior CloseBehavior,
+    string LogsDirectory,
+    bool ContainsEncryptedSecrets);
+
+public sealed record SettingsImportOutcome(
+    AppSettings Settings,
+    int ProfilesImported,
+    int RoutersImported,
+    string Message);
+
+public static class SettingsBackupService
+{
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
+
+    public static void ExportToFile(AppSettings settings, string destinationFile, bool includeSecrets = false)
+    {
+        // Deep-clone via JSON so live settings are never mutated
+        var raw = JsonSerializer.Serialize(settings, JsonOpts);
+        var copy = JsonSerializer.Deserialize<AppSettings>(raw, JsonOpts) ?? AppSettings.CreateDefault();
+        if (!includeSecrets)
+        {
+            foreach (var p in copy.Profiles)
+                p.ProtectedToken = null;
+            foreach (var r in copy.Routers)
+                r.ProtectedSecret = null;
+        }
+        var dir = Path.GetDirectoryName(destinationFile);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+        File.WriteAllText(destinationFile, JsonSerializer.Serialize(copy, JsonOpts));
+    }
+
+    public static SettingsFilePreview PreviewFile(string filePath)
+    {
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException($"设置文件不存在：{filePath}", filePath);
+        var parsed = ParseAndValidate(filePath);
+        bool hasSecrets = parsed.Profiles.Any(p => !string.IsNullOrWhiteSpace(p.ProtectedToken))
+            || parsed.Routers.Any(r => !string.IsNullOrWhiteSpace(r.ProtectedSecret));
+        return new SettingsFilePreview(
+            FilePath: Path.GetFullPath(filePath),
+            ProfileCount: parsed.Profiles.Count,
+            RouterCount: parsed.Routers.Count,
+            Theme: parsed.Theme,
+            CloseBehavior: parsed.CloseBehavior,
+            LogsDirectory: parsed.LogsDirectory ?? string.Empty,
+            ContainsEncryptedSecrets: hasSecrets);
+    }
+
+    public static SettingsImportOutcome ImportFromFile(
+        SettingsStore store,
+        AppSettings current,
+        string filePath,
+        SettingsImportMode mode)
+    {
+        var incoming = ParseAndValidate(filePath);
+        AppSettings result;
+        int profilesAdded = 0;
+        int routersAdded = 0;
+
+        if (mode == SettingsImportMode.MergeProfilesAndRouters)
+        {
+            var raw = JsonSerializer.Serialize(current, JsonOpts);
+            result = JsonSerializer.Deserialize<AppSettings>(raw, JsonOpts) ?? AppSettings.CreateDefault();
+
+            foreach (var p in incoming.Profiles)
+            {
+                var existing = result.Profiles.FirstOrDefault(x =>
+                    string.Equals(x.Id, p.Id, StringComparison.OrdinalIgnoreCase)
+                    || (string.Equals(x.Host, p.Host, StringComparison.OrdinalIgnoreCase)
+                        && x.Port == p.Port
+                        && string.Equals(x.WorkspaceRoot, p.WorkspaceRoot, StringComparison.Ordinal)
+                        && x.Kind == p.Kind));
+                if (existing is null)
+                {
+                    result.Profiles.Add(p);
+                    profilesAdded++;
+                }
+            }
+            foreach (var r in incoming.Routers)
+            {
+                var existing = result.Routers.FirstOrDefault(x =>
+                    string.Equals(x.Id, r.Id, StringComparison.OrdinalIgnoreCase)
+                    || (string.Equals(x.Host, r.Host, StringComparison.OrdinalIgnoreCase)
+                        && x.Port == r.Port
+                        && string.Equals(x.Username, r.Username, StringComparison.Ordinal)));
+                if (existing is null)
+                {
+                    result.Routers.Add(r);
+                    routersAdded++;
+                }
+            }
+        }
+        else
+        {
+            result = incoming;
+            if (result.Profiles.Count == 0)
+                result.Profiles.Add(AppSettings.CreateDefault().Profiles[0]);
+            if (string.IsNullOrWhiteSpace(result.LogsDirectory))
+                result.LogsDirectory = current.LogsDirectory;
+            profilesAdded = result.Profiles.Count;
+            routersAdded = result.Routers.Count;
+        }
+
+        result.UiV2ThemeInitialized = true;
+        result.WindowWidth = Math.Clamp(result.WindowWidth, 1040, 3840);
+        result.WindowHeight = Math.Clamp(result.WindowHeight, 680, 2160);
+        result.WorkbenchSideBarWidth = Math.Clamp(result.WorkbenchSideBarWidth, 170, 520);
+        result.KconfigTreeWidth = Math.Clamp(result.KconfigTreeWidth, 170, 520);
+        result.KconfigInspectorWidth = Math.Clamp(result.KconfigInspectorWidth, 240, 620);
+        result.ExtensionsSideBarWidth = Math.Clamp(result.ExtensionsSideBarWidth, 170, 440);
+        result.LogsListWidth = Math.Clamp(result.LogsListWidth, 170, 520);
+        result.TerminalSideBarWidth = Math.Clamp(result.TerminalSideBarWidth, 170, 460);
+        result.DeployProfileWidth = Math.Clamp(result.DeployProfileWidth, 220, 520);
+        result.SettingsSideBarWidth = Math.Clamp(result.SettingsSideBarWidth, 170, 440);
+        result.LogFontSize = Math.Clamp(result.LogFontSize, 10.0, 22.0);
+        result.KconfigFontSize = Math.Clamp(result.KconfigFontSize, 10.0, 22.0);
+        result.TerminalFontSize = Math.Clamp(result.TerminalFontSize, 10.0, 24.0);
+
+        store.Save(result);
+
+        var msg = mode == SettingsImportMode.MergeProfilesAndRouters
+            ? $"已合并导入客户端设置：新增 {profilesAdded} 个连接 Profile、{routersAdded} 个路由器配置。"
+            : $"已完整替换客户端设置：{profilesAdded} 个连接 Profile、{routersAdded} 个路由器配置。";
+        return new SettingsImportOutcome(result, profilesAdded, routersAdded, msg);
+    }
+
+    private static AppSettings ParseAndValidate(string filePath)
+    {
+        var raw = File.ReadAllText(filePath);
+        using var doc = JsonDocument.Parse(raw);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("无效的 JSON 设置文件（根节点不是对象）。");
+
+        bool looksLikeSettings = doc.RootElement.TryGetProperty("Profiles", out _)
+            || doc.RootElement.TryGetProperty("profiles", out _)
+            || doc.RootElement.TryGetProperty("Theme", out _)
+            || doc.RootElement.TryGetProperty("theme", out _)
+            || doc.RootElement.TryGetProperty("Routers", out _)
+            || doc.RootElement.TryGetProperty("routers", out _);
+        if (!looksLikeSettings)
+            throw new InvalidDataException("该 JSON 文件不包含 owbm-desktop 设置字段（Profiles / Routers / Theme），请确认是否选错了 manifest.json。");
+
+        var parsed = JsonSerializer.Deserialize<AppSettings>(raw, JsonOpts)
+            ?? throw new InvalidDataException("无法解析 settings.json。");
+        parsed.Profiles ??= [];
+        parsed.Routers ??= [];
+        return parsed;
+    }
+}

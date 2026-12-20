@@ -38,10 +38,13 @@ public sealed partial class FeedRowViewModel : ObservableObject
 
     public bool IsInstalled => Dto.InstalledInCustom;
     public bool IsOutdated => Dto.InstalledInCustom && Dto.CustomOutdated;
+    public bool IsNotDownloaded => !Dto.DirExists;
     public bool IsListEnabled => Dto.ListState == PackageListStateDto.Enabled;
     public bool IsListCommented => Dto.ListState == PackageListStateDto.Commented;
     public bool HasDirtyFiles => Dto.DirtyCount > 0;
+    public string DirtyBadgeText => $"脏文件:{Dto.DirtyCount}";
     public bool HasRemoteMismatch => Dto.RemoteMismatch;
+    public bool CanDeleteFromConfig => Dto.InFeedsConfig;
 
     [ObservableProperty] private string _updateStatusText = "未检查远端";
     [ObservableProperty] private IBrush _updateStatusBrush = MutedBrush;
@@ -75,6 +78,18 @@ public sealed partial class FeedRowViewModel : ObservableObject
     }
 }
 
+public sealed record InstalledPackageRow(InstalledCustomPkgDto Dto)
+{
+    public string Name => Dto.Name;
+    public int FileCount => Dto.FileCount;
+    public bool Outdated => Dto.Outdated;
+    public bool HasSource => !string.IsNullOrWhiteSpace(Dto.SourceInPackages);
+    public string SourceText => HasSource ? $"来源 packages/{Dto.SourceInPackages}" : "来源：本地手动放入";
+    public bool IsListEnabled => Dto.ListState == PackageListStateDto.Enabled;
+    public bool IsListCommented => Dto.ListState == PackageListStateDto.Commented;
+    public bool IsListAbsent => Dto.ListState == PackageListStateDto.Absent;
+}
+
 public partial class PackagesViewModel : ObservableObject
 {
     private readonly OwbmConnectionSession _conn;
@@ -95,11 +110,19 @@ public partial class PackagesViewModel : ObservableObject
     }
 
     // Tab 1: Custom Package Feeds
+    private readonly Dictionary<string, (string LocalCommit, FeedUpdateResultDto Result)> _updateResultCache =
+        new(StringComparer.OrdinalIgnoreCase);
+    private string _savedFeedsRawConfig = string.Empty;
+
     public ObservableCollection<FeedRowViewModel> Feeds { get; } = [];
+    public ObservableCollection<FeedRowViewModel> FilteredFeeds { get; } = [];
+    [ObservableProperty] private string _feedFilterQuery = string.Empty;
     [ObservableProperty] private string _feedsConfigPath = string.Empty;
     [ObservableProperty] private string _feedsRawConfig = string.Empty;
+    [ObservableProperty] private bool _isFeedsRawDirty;
     [ObservableProperty] private bool _showRawFeedsEditor;
     [ObservableProperty] private bool _isCheckingUpdates;
+    [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _newFeedName = string.Empty;
     [ObservableProperty] private string _newFeedUrl = string.Empty;
     [ObservableProperty] private string _newFeedRevision = string.Empty;
@@ -115,7 +138,7 @@ public partial class PackagesViewModel : ObservableObject
     private string _savedPackageListRaw = string.Empty;
 
     // Tab 3: Installed custom packages in srcs/<target>/package/custom/
-    public ObservableCollection<InstalledCustomPkgDto> InstalledPackages { get; } = [];
+    public ObservableCollection<InstalledPackageRow> InstalledPackages { get; } = [];
 
     public PackagesViewModel(
         OwbmConnectionSession conn,
@@ -132,6 +155,48 @@ public partial class PackagesViewModel : ObservableObject
     partial void OnPackageListRawDraftChanged(string value)
     {
         IsPackageListRawDirty = !string.Equals(value, _savedPackageListRaw, StringComparison.Ordinal);
+    }
+
+    partial void OnFeedsRawConfigChanged(string value)
+    {
+        IsFeedsRawDirty = !string.Equals(value, _savedFeedsRawConfig, StringComparison.Ordinal);
+    }
+
+    partial void OnFeedFilterQueryChanged(string value) => RebuildFilteredFeeds();
+
+    private void RebuildFilteredFeeds()
+    {
+        var q = FeedFilterQuery.Trim();
+        FilteredFeeds.Clear();
+        foreach (var f in Feeds)
+        {
+            if (string.IsNullOrEmpty(q)
+                || f.Name.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || f.Url.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                FilteredFeeds.Add(f);
+            }
+        }
+    }
+
+    private void ApplyFeedsResponse(PackageFeedsResponse feedsResp)
+    {
+        FeedsConfigPath = feedsResp.ConfigPath;
+        _savedFeedsRawConfig = feedsResp.RawConfig;
+        FeedsRawConfig = feedsResp.RawConfig;
+        IsFeedsRawDirty = false;
+        Feeds.Clear();
+        foreach (var f in feedsResp.Feeds)
+        {
+            var row = new FeedRowViewModel(f);
+            if (_updateResultCache.TryGetValue(f.Name, out var cached)
+                && string.Equals(cached.LocalCommit, f.LocalCommit, StringComparison.Ordinal))
+            {
+                row.ApplyUpdateResult(cached.Result);
+            }
+            Feeds.Add(row);
+        }
+        RebuildFilteredFeeds();
     }
 
     [RelayCommand]
@@ -152,11 +217,7 @@ public partial class PackagesViewModel : ObservableObject
         try
         {
             var feedsResp = await api.GetPackageFeedsAsync();
-            FeedsConfigPath = feedsResp.ConfigPath;
-            FeedsRawConfig = feedsResp.RawConfig;
-            Feeds.Clear();
-            foreach (var f in feedsResp.Feeds)
-                Feeds.Add(new FeedRowViewModel(f));
+            ApplyFeedsResponse(feedsResp);
 
             var listResp = await api.GetPackageListAsync();
             ApplyPackageListResponse(listResp);
@@ -164,7 +225,7 @@ public partial class PackagesViewModel : ObservableObject
             var instResp = await api.GetInstalledPackagesAsync();
             InstalledPackages.Clear();
             foreach (var it in instResp.Items)
-                InstalledPackages.Add(it);
+                InstalledPackages.Add(new InstalledPackageRow(it));
         }
         catch (Exception ex)
         {
@@ -188,14 +249,30 @@ public partial class PackagesViewModel : ObservableObject
             NewFeedName = string.Empty;
             NewFeedUrl = string.Empty;
             NewFeedRevision = string.Empty;
-            FeedsRawConfig = resp.RawConfig;
-            Feeds.Clear();
-            foreach (var f in resp.Feeds) Feeds.Add(new FeedRowViewModel(f));
-            _notify("已添加自定义包源到 feeds.config。");
+            ApplyFeedsResponse(resp);
+            _notify("已添加自定义包源到 feeds.config（点击「同步」即可拉取仓库）。");
         }
         catch (Exception ex)
         {
             _notify($"添加包源失败：{ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    public async Task DeleteFeedAsync(FeedRowViewModel? feed)
+    {
+        var api = _conn.Api;
+        if (api is null || feed is null || !feed.CanDeleteFromConfig || !_canMutate()) return;
+        try
+        {
+            var resp = await api.DeletePackageFeedAsync(feed.Name);
+            _updateResultCache.Remove(feed.Name);
+            ApplyFeedsResponse(resp);
+            _notify($"已从 feeds.config 移除包源「{feed.Name}」（本地 packages/{feed.Name} 目录保留不变）。");
+        }
+        catch (Exception ex)
+        {
+            _notify($"移除包源失败：{ex.Message}");
         }
     }
 
@@ -207,8 +284,7 @@ public partial class PackagesViewModel : ObservableObject
         try
         {
             var resp = await api.SavePackageFeedsRawAsync(FeedsRawConfig);
-            Feeds.Clear();
-            foreach (var f in resp.Feeds) Feeds.Add(new FeedRowViewModel(f));
+            ApplyFeedsResponse(resp);
             _notify("已保存 feeds.config 原文。");
         }
         catch (Exception ex)
@@ -230,10 +306,16 @@ public partial class PackagesViewModel : ObservableObject
             foreach (var row in Feeds)
             {
                 if (map.TryGetValue(row.Name, out var item))
+                {
+                    _updateResultCache[row.Name] = (row.Dto.LocalCommit, item);
                     row.ApplyUpdateResult(item);
+                }
             }
             int avail = res.Results.Count(r => r.Status == FeedUpdateStatusDto.UpdateAvailable);
-            _notify($"已完成 {res.Results.Count} 个包源的远端检查，其中 {avail} 个有新提交可更新。");
+            int errs = res.Results.Count(r => r.Status == FeedUpdateStatusDto.Error);
+            _notify(errs > 0
+                ? $"已完成 {res.Results.Count} 个包源检查：{avail} 个有新提交，{errs} 个检查失败。"
+                : $"已完成 {res.Results.Count} 个包源的远端检查，其中 {avail} 个有新提交可更新。");
         }
         catch (Exception ex)
         {
@@ -299,6 +381,7 @@ public partial class PackagesViewModel : ObservableObject
         {
             var resp = await api.SavePackageListAsync(new SavePackageListRequest(ToggleLine: entry.LineIdx));
             ApplyPackageListResponse(resp);
+            await RefreshFeedsAndInstalledSilentAsync();
         }
         catch (Exception ex)
         {
@@ -315,6 +398,7 @@ public partial class PackagesViewModel : ObservableObject
         {
             var resp = await api.SavePackageListAsync(new SavePackageListRequest(RemoveLine: entry.LineIdx));
             ApplyPackageListResponse(resp);
+            await RefreshFeedsAndInstalledSilentAsync();
         }
         catch (Exception ex)
         {
@@ -333,6 +417,7 @@ public partial class PackagesViewModel : ObservableObject
                 SetPackage: new SetPackageListItemRequest(AddPackageNameInput.Trim(), true)));
             AddPackageNameInput = string.Empty;
             ApplyPackageListResponse(resp);
+            await RefreshFeedsAndInstalledSilentAsync();
         }
         catch (Exception ex)
         {
@@ -349,12 +434,28 @@ public partial class PackagesViewModel : ObservableObject
         {
             var resp = await api.SavePackageListAsync(new SavePackageListRequest(RawText: PackageListRawDraft));
             ApplyPackageListResponse(resp);
+            await RefreshFeedsAndInstalledSilentAsync();
             _notify("已保存平台 packagelist.txt。");
         }
         catch (Exception ex)
         {
             _notify($"保存 packagelist.txt 失败：{ex.Message}");
         }
+    }
+
+    private async Task RefreshFeedsAndInstalledSilentAsync()
+    {
+        var api = _conn.Api;
+        if (api is null) return;
+        try
+        {
+            ApplyFeedsResponse(await api.GetPackageFeedsAsync());
+            var instResp = await api.GetInstalledPackagesAsync();
+            InstalledPackages.Clear();
+            foreach (var it in instResp.Items)
+                InstalledPackages.Add(new InstalledPackageRow(it));
+        }
+        catch { }
     }
 
     [RelayCommand]
@@ -380,7 +481,8 @@ public partial class PackagesViewModel : ObservableObject
     public async Task InstallAllFromListAsync()
     {
         var api = _conn.Api;
-        if (api is null || !_canMutate()) return;
+        if (api is null || !_canMutate() || IsBusy) return;
+        IsBusy = true;
         try
         {
             var res = await api.InstallPackagesAsync([]);
@@ -393,13 +495,18 @@ public partial class PackagesViewModel : ObservableObject
         {
             _notify($"安装自定义包失败：{ex.Message}");
         }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
     public async Task InstallSinglePackageAsync(string? name)
     {
         var api = _conn.Api;
-        if (api is null || !_canMutate() || string.IsNullOrWhiteSpace(name)) return;
+        if (api is null || !_canMutate() || IsBusy || string.IsNullOrWhiteSpace(name)) return;
+        IsBusy = true;
         try
         {
             var res = await api.InstallPackagesAsync([name]);
@@ -412,13 +519,18 @@ public partial class PackagesViewModel : ObservableObject
         {
             _notify($"安装 {name} 失败：{ex.Message}");
         }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
-    public async Task RemoveInstalledPackageAsync(InstalledCustomPkgDto? pkg)
+    public async Task RemoveInstalledPackageAsync(InstalledPackageRow? pkg)
     {
         var api = _conn.Api;
-        if (api is null || pkg is null || !_canMutate()) return;
+        if (api is null || pkg is null || !_canMutate() || IsBusy) return;
+        IsBusy = true;
         try
         {
             var res = await api.RemoveInstalledPackageAsync(pkg.Name);
@@ -428,6 +540,10 @@ public partial class PackagesViewModel : ObservableObject
         catch (Exception ex)
         {
             _notify($"移除 {pkg.Name} 失败：{ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
         }
     }
 

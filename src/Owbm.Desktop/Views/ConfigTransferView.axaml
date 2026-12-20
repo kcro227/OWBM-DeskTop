@@ -1,0 +1,357 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Owbm.Desktop.ViewModels"
+             x:Class="Owbm.Desktop.Views.ConfigTransferView"
+             x:DataType="vm:ConfigTransferViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+        <!-- Flat IDE Tab Bar -->
+        <Border Grid.Row="0" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" Padding="12,0">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="ide-tab" Classes.active="{Binding IsWorkspaceTab}"
+                        Content="owbm 工作区配置（目录 / 压缩包）"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="0" />
+                <Button Classes="ide-tab" Classes.active="{Binding IsDotConfigTab}"
+                        Content="单平台 OpenWrt .config"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="1" />
+                <Button Classes="ide-tab" Classes.active="{Binding IsClientSettingsTab}"
+                        Content="桌面客户端设置 (settings.json)"
+                        Command="{Binding SwitchTabCommand}" CommandParameter="2" />
+            </StackPanel>
+        </Border>
+
+        <!-- Body -->
+        <ScrollViewer Grid.Row="1" Padding="14,4,14,8">
+            <Panel>
+                <!-- ================= TAB 0: OWBM WORKSPACE BACKUP ================= -->
+                <StackPanel IsVisible="{Binding IsWorkspaceTab}" Spacing="12">
+                    <!-- Import Section -->
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导入 OWBM 配置备份" Classes="ide-section-label" />
+                                <TextBlock Text="支持 owbm export 导出的配置目录、manifest.json、.zip / .tar.gz 压缩包；自动识别 Windows 盘符与 \\wsl.localhost\ 路径，远端主机或网络共享自动打包上传。"
+                                           Classes="ide-subtle" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                                <TextBox Classes="ide-input"
+                                         FontFamily="{StaticResource MonoFont}"
+                                         PlaceholderText="输入目录/压缩包路径（如 backup、B:\owbm-backup.zip、\\wsl.localhost\...）"
+                                         Text="{Binding ImportSourceInput}" />
+                                <Button Grid.Column="1" Classes="ide-btn" Padding="9,5" Command="{Binding BrowseImportFolderCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconFolder}" />
+                                        <TextBlock Text="选目录…" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Column="2" Classes="ide-btn" Padding="9,5" Command="{Binding BrowseImportArchiveCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconPackage}" />
+                                        <TextBlock Text="选压缩包…" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Grid.Column="3" Classes="ide-primary" Padding="11,5" Content="扫描预览" Command="{Binding ScanImportPreviewCommand}" IsEnabled="{Binding !IsBusy}" />
+                            </Grid>
+
+                            <!-- Live Import Preview Card -->
+                            <Border IsVisible="{Binding HasWorkspacePreview}"
+                                    Background="{DynamicResource IdeSubtleBgBrush}"
+                                    BorderBrush="{DynamicResource IdeBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                                        <Border Classes="ide-badge-accent">
+                                            <TextBlock Text="{Binding PreviewSourceBadge}" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{Binding PreviewResolvedPath}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                                            <Button Classes="ide-ghost" Padding="6,2" Content="全选" FontSize="11" Command="{Binding SelectAllPreviewTargetsCommand}" />
+                                            <Button Classes="ide-ghost" Padding="6,2" Content="全不选" FontSize="11" Command="{Binding UnselectAllPreviewTargetsCommand}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <!-- feeds.config row -->
+                                    <Border Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="10,7">
+                                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                            <CheckBox Content="导入包源 (packages/feeds.config)" FontSize="12" FontWeight="SemiBold"
+                                                      IsChecked="{Binding ImportFeeds}"
+                                                      IsEnabled="{Binding PreviewHasFeedsConfig}"
+                                                      VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="1" Text="{Binding PreviewFeedsSummary}" Classes="ide-subtle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            <ComboBox Grid.Column="2" SelectedIndex="{Binding FeedsConflictModeIndex}" Width="212" IsEnabled="{Binding ImportFeeds}">
+                                                <ComboBoxItem Content="合并新增包源（保留现有）" />
+                                                <ComboBoxItem Content="完全覆盖 feeds.config" />
+                                            </ComboBox>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- Selectable Targets Checklist -->
+                                    <ItemsControl ItemsSource="{Binding PreviewTargets}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ImportTargetCheckItem">
+                                                <Border Margin="0,2" Padding="10,7" Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5">
+                                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                        <CheckBox IsChecked="{Binding IsSelected}" VerticalAlignment="Center" />
+                                                        <StackPanel Grid.Column="1" Spacing="2" ClipToBounds="True">
+                                                            <WrapPanel Orientation="Horizontal">
+                                                                <TextBlock Text="{Binding Name}" Classes="ide-mono" FontWeight="SemiBold" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                                                <Border Classes="ide-badge-warning" IsVisible="{Binding ExistsLocally}" Margin="0,0,8,0">
+                                                                    <TextBlock Text="本地已存在" FontSize="10" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                                                </Border>
+                                                                <Border Classes="ide-badge-success" IsVisible="{Binding !ExistsLocally}" Margin="0,0,8,0">
+                                                                    <TextBlock Text="新目标" FontSize="10" Foreground="{DynamicResource IdeSuccessTextBrush}" />
+                                                                </Border>
+                                                                <TextBlock Text="{Binding ExtrasSummary}" Classes="ide-subtle" VerticalAlignment="Center" />
+                                                            </WrapPanel>
+                                                            <TextBlock Text="{Binding SourceSummary}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding PlatformsSummary}" Classes="ide-subtle" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <!-- Conflict Strategy + Execute -->
+                                    <Grid ColumnDefinitions="Auto,190,Auto,175,*,Auto" ColumnSpacing="8">
+                                        <TextBlock Grid.Column="0" Text="目标冲突" Classes="ide-muted" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Column="1" SelectedIndex="{Binding TargetConflictModeIndex}" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="覆盖已有目标" />
+                                            <ComboBoxItem Content="合并（保留额外文件）" />
+                                            <ComboBoxItem Content="跳过已存在目标" />
+                                        </ComboBox>
+                                        <TextBlock Grid.Column="2" Text="导入后切换" Classes="ide-muted" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Column="3" ItemsSource="{Binding SelectAfterImportOptions}" SelectedIndex="{Binding SelectedAfterImportIndex}" HorizontalAlignment="Stretch" />
+                                        <Button Grid.Column="5" Classes="ide-primary" Padding="14,6" Command="{Binding ExecuteWorkspaceImportCommand}" IsEnabled="{Binding !IsBusy}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconUpload}" />
+                                                <TextBlock Text="确认导入选中配置" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Export Section -->
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导出当前 OWBM 工作区配置" Classes="ide-section-label" />
+                                <TextBlock Text="导出所有源码目标（source.json、平台 .config 存档、custom 脚本、patches 补丁、pipelines.json）及 packages/feeds.config，不会覆盖导出目录内无关文件。"
+                                           Classes="ide-subtle" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <WrapPanel Orientation="Horizontal">
+                                <Button Classes="ide-primary" Padding="12,6" Margin="0,0,8,0" Command="{Binding ExportWorkspaceToZipCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconDownload}" />
+                                        <TextBlock Text="导出为 .zip 压缩包…" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ide-btn" Padding="12,6" Margin="0,0,8,0" Command="{Binding ExportWorkspaceToTarGzCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconDownload}" />
+                                        <TextBlock Text="导出为 .tar.gz 压缩包…" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="6">
+                                <TextBlock Grid.Column="0" Text="导出到目录" Classes="ide-muted" VerticalAlignment="Center" />
+                                <TextBox Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="backup/owbm-export 或 B:\backup\owbm" Text="{Binding ExportDirInput}" />
+                                <Button Grid.Column="2" Classes="ide-btn" Padding="9,5" Content="浏览…" Command="{Binding BrowseExportDirectoryCommand}" IsEnabled="{Binding !IsBusy}" />
+                                <Button Grid.Column="3" Classes="ide-btn" Padding="11,5" Content="导出目录" Command="{Binding ExportWorkspaceToDirectoryCommand}" IsEnabled="{Binding !IsBusy}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= TAB 1: SINGLE PLATFORM .CONFIG ================= -->
+                <StackPanel IsVisible="{Binding IsDotConfigTab}" Spacing="12">
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导入单平台 OPENWRT .CONFIG" Classes="ide-section-label" />
+                                <TextBlock Text="选择任意 OpenWrt / ImmortalWrt 的 .config 或 diffconfig 文件，自动规范化 LF 换行并识别目标硬件平台，可同步写入源码树并存档，完成后自动触发 Kconfig 重解析。"
+                                           Classes="ide-subtle" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" IsReadOnly="True" PlaceholderText="点击右侧按钮选择本地 .config 文件…" Text="{Binding DotConfigFilePath}" />
+                                <Button Grid.Column="1" Classes="ide-primary" Padding="12,5" Command="{Binding BrowseDotConfigFileCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconFolderOpen}" />
+                                        <TextBlock Text="选择 .config 文件…" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <Border IsVisible="{Binding HasDotConfigPreview}"
+                                    Background="{DynamicResource IdeSubtleBgBrush}"
+                                    BorderBrush="{DynamicResource IdeBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12">
+                                <StackPanel Spacing="10">
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Border Classes="ide-badge-accent" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding DotConfigDetectedBadge}" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </Border>
+                                        <Border Classes="ide-badge-warning" IsVisible="{Binding DotConfigArchiveExists}" Margin="0,0,8,0">
+                                            <TextBlock Text="该平台已有旧存档（将被覆盖）" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding DotConfigStatsSummary}" Classes="ide-subtle" VerticalAlignment="Center" />
+                                    </WrapPanel>
+
+                                    <ItemsControl ItemsSource="{Binding DotConfigWarnings}" IsVisible="{Binding HasDotConfigWarnings}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Margin="0,2" Padding="8,5" Background="{DynamicResource IdeWarningTintBrush}" BorderBrush="{DynamicResource IdeWarningBrush}" BorderThickness="1" CornerRadius="4">
+                                                    <TextBlock Text="{Binding}" FontSize="11.5" Foreground="{DynamicResource IdeWarningTextBrush}" TextWrapping="Wrap" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto" RowSpacing="8" ColumnSpacing="8">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="目标硬件平台" Classes="ide-muted" VerticalAlignment="Center" />
+                                        <TextBox Grid.Row="0" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="如 mediatek/filogic 或 x86/64" Text="{Binding DotConfigTargetPlatform}" />
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="写入位置" Classes="ide-muted" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                                            <CheckBox Content="写入当前源码树 (srcs/&lt;target&gt;/.config)" FontSize="12" IsChecked="{Binding ApplyDotConfigToSrc}" />
+                                            <CheckBox Content="保存到平台存档 (targets/&lt;target&gt;/&lt;platform&gt;/.config)" FontSize="12" IsChecked="{Binding SaveDotConfigArchive}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Button Classes="ide-primary" Padding="14,6" Command="{Binding ExecuteDotConfigImportCommand}" IsEnabled="{Binding !IsBusy}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconUpload}" />
+                                                <TextBlock Text="确认导入 .config" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导出当前平台 .CONFIG 到 WINDOWS 本地" Classes="ide-section-label" />
+                                <TextBlock Text="将当前源码树生效中的 .config 或当前平台的已存档 .config 直接保存为本地文件。" Classes="ide-subtle" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="ide-btn" Padding="12,6" Command="{Binding ExportActiveDotConfigCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconDownload}" />
+                                        <TextBlock Text="导出当前源码树 .config…" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="ide-btn" Padding="12,6" Command="{Binding ExportArchiveDotConfigCommand}" IsEnabled="{Binding !IsBusy}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconDownload}" />
+                                        <TextBlock Text="导出当前平台存档 .config…" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- ================= TAB 2: CLIENT SETTINGS.JSON ================= -->
+                <StackPanel IsVisible="{Binding IsClientSettingsTab}" Spacing="12">
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导入桌面客户端设置 (SETTINGS.JSON)" Classes="ide-section-label" />
+                                <TextBlock Text="导入此前导出的 owbm-desktop 设置文件，可选择仅合并连接 Profile 与路由器配置，或完整替换界面布局、主题与关闭策略。"
+                                           Classes="ide-subtle" TextWrapping="Wrap" />
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" IsReadOnly="True" PlaceholderText="点击右侧按钮选择 settings.json…" Text="{Binding SettingsImportFilePath}" />
+                                <Button Grid.Column="1" Classes="ide-primary" Padding="12,5" Command="{Binding BrowseClientSettingsFileCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconFolderOpen}" />
+                                        <TextBlock Text="选择 settings.json…" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+
+                            <Border IsVisible="{Binding HasSettingsPreview}"
+                                    Background="{DynamicResource IdeSubtleBgBrush}"
+                                    BorderBrush="{DynamicResource IdeBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="6"
+                                    Padding="12">
+                                <StackPanel Spacing="10">
+                                    <WrapPanel Orientation="Horizontal">
+                                        <Border Classes="ide-badge" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding SettingsPreviewSecretBadge}" FontSize="10.5" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                        </Border>
+                                        <TextBlock Text="{Binding SettingsPreviewSummary}" Classes="ide-subtle" VerticalAlignment="Center" />
+                                    </WrapPanel>
+
+                                    <Grid ColumnDefinitions="Auto,260,*,Auto" ColumnSpacing="8">
+                                        <TextBlock Grid.Column="0" Text="导入方式" Classes="ide-muted" VerticalAlignment="Center" />
+                                        <ComboBox Grid.Column="1" SelectedIndex="{Binding SettingsImportModeIndex}" HorizontalAlignment="Stretch">
+                                            <ComboBoxItem Content="合并连接 Profile 与路由器配置" />
+                                            <ComboBoxItem Content="完整替换客户端设置" />
+                                        </ComboBox>
+                                        <Button Grid.Column="3" Classes="ide-primary" Padding="14,6" Command="{Binding ExecuteClientSettingsImportCommand}">
+                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconCheck}" />
+                                                <TextBlock Text="确认导入并立即生效" />
+                                            </StackPanel>
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Classes="ide-flat-pane" Padding="12">
+                        <StackPanel Spacing="10">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="导出桌面客户端设置 (SETTINGS.JSON)" Classes="ide-section-label" />
+                                <TextBlock Text="默认自动脱敏移除本机 DPAPI 加密的远端 Token 与路由器密码，方便跨设备安全迁移。" Classes="ide-subtle" TextWrapping="Wrap" />
+                            </StackPanel>
+                            <CheckBox Content="包含本机 DPAPI 加密凭据（仅限同一 Windows 账户恢复时勾选）" FontSize="12" IsChecked="{Binding ExportSettingsIncludeSecrets}" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Classes="ide-btn" Padding="12,6" Command="{Binding ExportClientSettingsCommand}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <Path Classes="ide-icon xs" Data="{StaticResource IconDownload}" />
+                                        <TextBlock Text="导出 settings.json…" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Panel>
+        </ScrollViewer>
+
+        <!-- Footer Feedback Strip -->
+        <Border Grid.Row="2"
+                IsVisible="{Binding HasStatusMessage}"
+                Margin="14,0,14,12"
+                Padding="10,7"
+                Background="{DynamicResource IdeSubtleBgBrush}"
+                BorderBrush="{DynamicResource IdeBorderBrush}"
+                BorderThickness="1"
+                CornerRadius="5">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                <Path Grid.Column="0" Classes="ide-icon sm" Data="{StaticResource IconAlert}" IsVisible="{Binding IsStatusError}" />
+                <Path Grid.Column="0" Classes="ide-icon sm accent" Data="{StaticResource IconCheck}" IsVisible="{Binding !IsStatusError}" />
+                <TextBlock Grid.Column="1" Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

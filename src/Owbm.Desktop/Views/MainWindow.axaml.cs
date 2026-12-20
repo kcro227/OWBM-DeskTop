@@ -60,6 +60,9 @@ public partial class MainWindow : Window
         if (Vm is null) return;
         Vm.RequestConfirmAsync = ShowConfirmModalAsync;
         Vm.RequestPickFolderAsync = PickFolderAsync;
+        Vm.ConfigTransfer.RequestPickFolderAsync = PickFolderAsync;
+        Vm.ConfigTransfer.RequestPickOpenFileAsync = PickOpenFileAsync;
+        Vm.ConfigTransfer.RequestPickSaveFileAsync = PickSaveFileAsync;
         Vm.RouterDeploy.RequestFlashConfirmationAsync = ShowConfirmModalAsync;
 
         // Restore persisted window geometry
@@ -116,6 +119,17 @@ public partial class MainWindow : Window
                     {
                         EnvPlatformFilterBox.Focus();
                     }, DispatcherPriority.Input);
+                }
+                else
+                {
+                    Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Input);
+                }
+            }
+            else if (args.PropertyName == nameof(MainWindowViewModel.IsConfigTransferModalOpen))
+            {
+                if (Vm.IsConfigTransferModalOpen)
+                {
+                    PlayModalPopIn(ConfigTransferOverlay, ConfigTransferCard, durationMs: 155);
                 }
                 else
                 {
@@ -237,6 +251,40 @@ public partial class MainWindow : Window
         return picked?.TryGetLocalPath();
     }
 
+    private async Task<string?> PickOpenFileAsync(string title, string filterName, IReadOnlyList<string> patterns)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = title,
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType(filterName) { Patterns = patterns },
+                FilePickerFileTypes.All
+            ]
+        });
+        return files.FirstOrDefault()?.TryGetLocalPath();
+    }
+
+    private async Task<string?> PickSaveFileAsync(
+        string title,
+        string suggestedFileName,
+        string filterName,
+        IReadOnlyList<string> patterns)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = title,
+            SuggestedFileName = suggestedFileName,
+            FileTypeChoices =
+            [
+                new FilePickerFileType(filterName) { Patterns = patterns },
+                FilePickerFileTypes.All
+            ]
+        });
+        return file?.TryGetLocalPath();
+    }
+
     private async Task<bool> ShowConfirmModalAsync(string title, string message)
     {
         var dlg = new FAContentDialog
@@ -334,6 +382,12 @@ public partial class MainWindow : Window
         // Escape dismisses open overlays first
         if (e.Key == Key.Escape)
         {
+            if (Vm.IsConfigTransferModalOpen)
+            {
+                Vm.CloseConfigTransferModalCommand.Execute(null);
+                e.Handled = true;
+                return;
+            }
             if (Vm.IsEnvironmentModalOpen)
             {
                 Vm.CloseEnvironmentModalCommand.Execute(null);
@@ -476,6 +530,11 @@ public partial class MainWindow : Window
     private void OnEnvBackdropPressed(object? sender, PointerPressedEventArgs e)
     {
         Vm?.CloseEnvironmentModalCommand.Execute(null);
+    }
+
+    private void OnConfigTransferBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        Vm?.CloseConfigTransferModalCommand.Execute(null);
     }
 
     private void OnPaletteBackdropPressed(object? sender, PointerPressedEventArgs e)

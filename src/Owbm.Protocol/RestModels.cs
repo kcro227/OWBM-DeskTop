@@ -187,10 +187,95 @@ public sealed record CreateSourceTargetRequest(
 
 public sealed record ExportImportRequest(string Path);
 
+[JsonConverter(typeof(JsonStringEnumConverter<FeedsConflictModeDto>))]
+public enum FeedsConflictModeDto
+{
+    [JsonStringEnumMemberName("merge")]
+    Merge,
+    [JsonStringEnumMemberName("overwrite")]
+    Overwrite
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<TargetConflictModeDto>))]
+public enum TargetConflictModeDto
+{
+    [JsonStringEnumMemberName("overwrite")]
+    Overwrite,
+    [JsonStringEnumMemberName("merge")]
+    Merge,
+    [JsonStringEnumMemberName("skip")]
+    Skip
+}
+
+public sealed record ImportTargetPreviewDto(
+    string Name,
+    bool ExistsLocally,
+    bool HasSourceJson,
+    string SourceUrl,
+    string SourceRevision,
+    IReadOnlyList<string> ArchivedPlatforms,
+    IReadOnlyList<string> CustomScripts,
+    bool HasPipelines,
+    int PatchCount);
+
+public sealed record ImportPreviewResponse(
+    uint Version,
+    string SourceKind,
+    string ResolvedPath,
+    string? UploadId,
+    bool HasFeedsConfig,
+    int FeedsCount,
+    int NewFeedsCount,
+    bool FeedsDiffers,
+    IReadOnlyList<ImportTargetPreviewDto> Targets);
+
+public sealed record ImportTargetsRequest(
+    string? Path = null,
+    string? UploadId = null,
+    IReadOnlyList<string>? Targets = null,
+    bool ImportFeeds = true,
+    FeedsConflictModeDto? FeedsMode = null,
+    TargetConflictModeDto? TargetConflict = null,
+    string? SelectTarget = null);
+
 public sealed record ExportManifestDto(
     uint Version,
     string PackageConfig,
-    IReadOnlyList<string> Targets);
+    IReadOnlyList<string> Targets,
+    IReadOnlyList<string>? SkippedTargets = null,
+    bool FeedsImported = false,
+    int FeedsAddedCount = 0,
+    int NormalizedScripts = 0,
+    string? SelectedTarget = null,
+    string? ResolvedPath = null,
+    string? Message = null);
+
+public sealed record DotConfigPreviewRequest(string Content);
+
+public sealed record DotConfigPreviewResponse(
+    int LineCount,
+    int EnabledYCount,
+    int ModuleMCount,
+    string? DetectedPlatform,
+    string CurrentOwbmTarget,
+    string? CurrentPlatform,
+    bool ArchiveExists,
+    bool IsValidConfig,
+    IReadOnlyList<string> Warnings);
+
+public sealed record ImportDotConfigRequest(
+    string Content,
+    string? TargetPlatform = null,
+    bool ApplyToSrc = true,
+    bool SaveArchive = true);
+
+public sealed record ImportDotConfigResponse(
+    bool Ok,
+    string OwbmTarget,
+    string Platform,
+    bool AppliedToSrc,
+    bool SavedArchive,
+    string Message);
 
 public sealed record SimpleOkResponse(bool Ok, string Message);
 

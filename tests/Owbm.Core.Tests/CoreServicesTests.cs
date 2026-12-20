@@ -24,11 +24,80 @@ public class CoreServicesTests
     }
 
     [Fact]
-    public void WslPathHelper_ConvertsUncAndStripsNuls()
+    public void WslPathHelper_ConvertsUncWindowsPathsAndCreatesZip()
     {
         var unc = WslPathHelper.ToWindowsUncPath("openwrt", "/home/ikun/openwrt/srcs/immortal/bin");
         Assert.Equal(@"\\wsl.localhost\openwrt\home\ikun\openwrt\srcs\immortal\bin", unc);
         Assert.Equal("hello", WslPathHelper.StripNuls("h\0e\0l\0l\0o\0"));
+
+        Assert.True(WslPathHelper.TryWindowsToWslPath(@"B:\backup\owbm-export", "openwrt", out var bPath));
+        Assert.Equal("/mnt/b/backup/owbm-export", bPath);
+        Assert.True(WslPathHelper.TryWindowsToWslPath(@"\\wsl.localhost\openwrt\home\ikun\openwrt\backup", "openwrt", out var wslPath));
+        Assert.Equal("/home/ikun/openwrt/backup", wslPath);
+        Assert.False(WslPathHelper.TryWindowsToWslPath(@"\\nas.lan\NVME\owbm", "openwrt", out _));
+        Assert.True(WslPathHelper.TryWindowsToWslPath("backup/owbm-export", "openwrt", out var relPath));
+        Assert.Equal("backup/owbm-export", relPath);
+
+        var tempDir = Path.Combine(AppContext.BaseDirectory, ".test-tmp", $"owbm-zip-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(tempDir, "targets", "demo"));
+            File.WriteAllText(Path.Combine(tempDir, "manifest.json"), "{\"version\":1}");
+            File.WriteAllText(Path.Combine(tempDir, "targets", "demo", "source.json"), "{}");
+            var bytes = WslPathHelper.CreateZipBytesFromDirectory(tempDir);
+            Assert.True(bytes.Length > 30);
+            Assert.Equal((byte)'P', bytes[0]);
+            Assert.Equal((byte)'K', bytes[1]);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
+    }
+
+    [Fact]
+    public void SettingsBackupService_ExportsRedactsPreviewsAndMerges()
+    {
+        var tempDir = Path.Combine(AppContext.BaseDirectory, ".test-tmp", $"owbm-setbak-{Guid.NewGuid():N}");
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var storePath = Path.Combine(tempDir, "live-settings.json");
+            var exportPath = Path.Combine(tempDir, "exported-settings.json");
+
+            var store = new SettingsStore(storePath);
+            var live = store.Load();
+            live.Profiles[0].ProtectedToken = "dpapi:secret-token";
+            live.Routers[0].ProtectedSecret = "dpapi:secret-pass";
+            live.Theme = ThemePreference.Light;
+            store.Save(live);
+
+            // Default export strips DPAPI secrets
+            SettingsBackupService.ExportToFile(live, exportPath, includeSecrets: false);
+            var prev = SettingsBackupService.PreviewFile(exportPath);
+            Assert.Equal(1, prev.ProfileCount);
+            Assert.Equal(1, prev.RouterCount);
+            Assert.False(prev.ContainsEncryptedSecrets);
+            Assert.Equal(ThemePreference.Light, prev.Theme);
+
+            // Add a second profile in exported file and merge into fresh store
+            var store2 = new SettingsStore(Path.Combine(tempDir, "target-settings.json"));
+            var dst = store2.Load();
+            dst.Profiles[0].Id = "local-only";
+            dst.Profiles[0].WorkspaceRoot = "/home/other/openwrt";
+            dst.Routers[0].Host = "192.168.99.1";
+            store2.Save(dst);
+
+            var outcome = SettingsBackupService.ImportFromFile(store2, dst, exportPath, SettingsImportMode.MergeProfilesAndRouters);
+            Assert.Equal(1, outcome.ProfilesImported);
+            Assert.Equal(1, outcome.RoutersImported);
+            Assert.Equal(2, outcome.Settings.Profiles.Count);
+            Assert.Equal(2, outcome.Settings.Routers.Count);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+        }
     }
 
     [Fact]

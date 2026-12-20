@@ -75,6 +75,7 @@ public partial class MainWindowViewModel : ObservableObject
     public PackagesViewModel Packages { get; }
     public RouterDeployViewModel RouterDeploy { get; }
     public TerminalDrawerViewModel Terminal { get; }
+    public ConfigTransferViewModel ConfigTransfer { get; }
 
     // 6 Core Workspaces + Settings
     [ObservableProperty] private string _selectedNavTag = "workbench";
@@ -265,6 +266,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     // JetBrains-style Environment Overlay Modal (Sources + 110+ Platforms)
     [ObservableProperty] private bool _isEnvironmentModalOpen;
+
+    // Unified Configuration Export / Import Center Overlay Modal
+    [ObservableProperty] private bool _isConfigTransferModalOpen;
 
     // VS Code / Cursor Ctrl+K Global Command Palette
     [ObservableProperty] private bool _isCommandPaletteOpen;
@@ -518,6 +522,27 @@ public partial class MainWindowViewModel : ObservableObject
                 Settings.TerminalFontSize = size;
                 SaveSettingsSilent();
             });
+        ConfigTransfer = new ConfigTransferViewModel(
+            _session,
+            _settingsStore,
+            () => Settings,
+            () => SelectedProfile,
+            () => IsConnected,
+            () => CanMutateWorkspace,
+            SetBanner,
+            async selectedTarget =>
+            {
+                await RefreshAllAsync();
+                _ = Packages.RefreshAllAsync();
+                _ = Pipelines.RefreshAsync();
+                TriggerAutoKconfigReload(selectedTarget ?? CurrentOwrtTarget);
+            },
+            async platformId =>
+            {
+                await RefreshAllAsync();
+                TriggerAutoKconfigReload(platformId);
+            },
+            ApplyImportedClientSettings);
 
         foreach (var p in Settings.Profiles)
             Profiles.Add(p);
@@ -634,6 +659,7 @@ public partial class MainWindowViewModel : ObservableObject
     public void OpenEnvironmentModal()
     {
         IsCommandPaletteOpen = false;
+        IsConfigTransferModalOpen = false;
         IsEnvironmentModalOpen = true;
         if (IsConnected && _allPlatformsCache.Count == 0)
             _ = ReloadPlatformsAsync();
@@ -643,9 +669,34 @@ public partial class MainWindowViewModel : ObservableObject
     public void CloseEnvironmentModal() => IsEnvironmentModalOpen = false;
 
     [RelayCommand]
+    public void OpenConfigTransferModal(string? tabParam = "0")
+    {
+        IsCommandPaletteOpen = false;
+        IsEnvironmentModalOpen = false;
+        int tab = int.TryParse(tabParam, out var idx) ? idx : 0;
+        ConfigTransfer.PrepareOpen(tab);
+        IsConfigTransferModalOpen = true;
+    }
+
+    [RelayCommand]
+    public void OpenConfigTransferFromBackupInput()
+    {
+        IsCommandPaletteOpen = false;
+        IsEnvironmentModalOpen = false;
+        ConfigTransfer.PrepareOpen(0, BackupPathInput);
+        IsConfigTransferModalOpen = true;
+        if (IsConnected && !string.IsNullOrWhiteSpace(BackupPathInput))
+            _ = ConfigTransfer.ScanImportPreviewAsync();
+    }
+
+    [RelayCommand]
+    public void CloseConfigTransferModal() => IsConfigTransferModalOpen = false;
+
+    [RelayCommand]
     public void OpenCommandPalette()
     {
         IsEnvironmentModalOpen = false;
+        IsConfigTransferModalOpen = false;
         BuildCommandPaletteCatalog();
         CommandPaletteQuery = string.Empty;
         RebuildFilteredCommandPalette();
@@ -697,6 +748,10 @@ public partial class MainWindowViewModel : ObservableObject
 
         // Environment & Build Actions
         Add("env-modal", "环境", "打开 源码目标与硬件平台管理", $"当前: {CurrentOwbmTarget} / {CurrentOwrtTarget}", "Ctrl+E", OpenEnvironmentModal);
+        Add("cfg-import-owbm", "配置", "导入 owbm 导出配置（目录 / .zip / .tar.gz）", "支持 Windows 路径选择、预览清单、按目标勾选与冲突合并", "", () => OpenConfigTransferModal("0"));
+        Add("cfg-export-owbm", "配置", "导出当前 owbm 工作区配置", "导出为 .zip / .tar.gz 压缩包或目录备份", "", () => OpenConfigTransferModal("0"));
+        Add("cfg-import-dotconfig", "配置", "导入 / 导出单平台 OpenWrt .config", "自动识别硬件平台并同步源码树/存档", "", () => OpenConfigTransferModal("1"));
+        Add("cfg-client-settings", "配置", "导入 / 导出桌面客户端设置 (settings.json)", "支持脱敏导出、合并连接 Profile 与路由器配置", "", () => OpenConfigTransferModal("2"));
         if (CanMutateWorkspace)
         {
             Add("act-compile", "构建", "执行 快速编译固件", $"阶段 5 · 参数: {(string.IsNullOrWhiteSpace(CompileArgsInput) ? "全核默认" : CompileArgsInput)}", "", () => _ = RunStageCompileAsync());
@@ -899,6 +954,7 @@ public partial class MainWindowViewModel : ObservableObject
             var res = await api.SelectSourceTargetAsync(target.Name);
             SetBanner(res.Message);
             await RefreshAllAsync();
+            _ = Packages.RefreshAllAsync();
             TriggerAutoKconfigReload($"{target.Name} / {CurrentOwrtTarget}");
         }
         catch (Exception ex)
@@ -946,14 +1002,31 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task BrowseBackupPathFolderAsync()
+    {
+        if (RequestPickFolderAsync is null) return;
+        var initial = Directory.Exists(BackupPathInput) ? BackupPathInput : null;
+        var picked = await RequestPickFolderAsync("选择 owbm 配置导出/导入目录", initial);
+        if (!string.IsNullOrWhiteSpace(picked))
+            BackupPathInput = picked;
+    }
+
+    [RelayCommand]
     public async Task ExportTargetsAsync()
     {
         var api = _session.Api;
         if (api is null || string.IsNullOrWhiteSpace(BackupPathInput)) return;
         try
         {
-            var m = await api.ExportSourceTargetsAsync(BackupPathInput.Trim());
-            SetBanner($"已导出 {m.Targets.Count} 个源码目标配置到 {BackupPathInput}");
+            var raw = BackupPathInput.Trim();
+            string serverPath = raw;
+            if (SelectedProfile?.Kind == ConnectionKind.LocalWsl
+                && WslPathHelper.TryWindowsToWslPath(raw, SelectedProfile.WslDistro, out var linuxPath))
+            {
+                serverPath = linuxPath;
+            }
+            var m = await api.ExportSourceTargetsAsync(serverPath);
+            SetBanner(m.Message ?? $"已导出 {m.Targets.Count} 个源码目标配置到 {BackupPathInput}");
         }
         catch (Exception ex)
         {
@@ -964,18 +1037,59 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     public async Task ImportTargetsAsync()
     {
-        var api = _session.Api;
-        if (api is null || string.IsNullOrWhiteSpace(BackupPathInput)) return;
-        try
-        {
-            var m = await api.ImportSourceTargetsAsync(BackupPathInput.Trim());
-            SetBanner($"已恢复 {m.Targets.Count} 个源码目标配置");
-            await RefreshAllAsync();
-        }
-        catch (Exception ex)
-        {
-            SetBanner($"恢复配置失败：{ex.Message}");
-        }
+        // Route into unified ConfigTransfer preview modal so users always see manifest contents & conflict options
+        OpenConfigTransferFromBackupInput();
+        await Task.CompletedTask;
+    }
+
+    private void ApplyImportedClientSettings(AppSettings imported)
+    {
+        Settings.ActiveProfileId = imported.ActiveProfileId;
+        Settings.Profiles.Clear();
+        Settings.Profiles.AddRange(imported.Profiles);
+        Settings.Routers.Clear();
+        Settings.Routers.AddRange(imported.Routers);
+        Settings.CloseBehavior = imported.CloseBehavior;
+        Settings.Theme = imported.Theme;
+        Settings.WindowWidth = imported.WindowWidth;
+        Settings.WindowHeight = imported.WindowHeight;
+        Settings.IsWindowMaximized = imported.IsWindowMaximized;
+        Settings.IsSidebarCollapsed = imported.IsSidebarCollapsed;
+        Settings.IsPrimarySideBarOpen = imported.IsPrimarySideBarOpen;
+        Settings.WorkbenchSideBarWidth = imported.WorkbenchSideBarWidth;
+        Settings.KconfigTreeWidth = imported.KconfigTreeWidth;
+        Settings.KconfigInspectorWidth = imported.KconfigInspectorWidth;
+        Settings.ExtensionsSideBarWidth = imported.ExtensionsSideBarWidth;
+        Settings.LogsListWidth = imported.LogsListWidth;
+        Settings.TerminalSideBarWidth = imported.TerminalSideBarWidth;
+        Settings.DeployProfileWidth = imported.DeployProfileWidth;
+        Settings.SettingsSideBarWidth = imported.SettingsSideBarWidth;
+        Settings.LogFontSize = imported.LogFontSize;
+        Settings.KconfigFontSize = imported.KconfigFontSize;
+        Settings.TerminalFontSize = imported.TerminalFontSize;
+        Settings.WrapLogs = imported.WrapLogs;
+        Settings.LogsDirectory = imported.LogsDirectory;
+        Settings.DefaultDownloadArgs = imported.DefaultDownloadArgs;
+        Settings.DefaultMakeArgs = imported.DefaultMakeArgs;
+        Settings.EnableToastNotifications = imported.EnableToastNotifications;
+        Settings.AutoSyncAndPruneCliLogs = imported.AutoSyncAndPruneCliLogs;
+
+        Profiles.Clear();
+        foreach (var p in Settings.Profiles) Profiles.Add(p);
+        SelectedProfile = Settings.GetActiveProfile();
+        LoadProfileIntoEditor(SelectedProfile);
+        RouterDeploy.ReloadRoutersFromSettings();
+
+        SelectedCloseBehaviorIndex = (int)Settings.CloseBehavior;
+        SelectedThemeIndex = (int)Settings.Theme;
+        SettingsLogsDirectory = Settings.LogsDirectory;
+        SettingsEnableToast = Settings.EnableToastNotifications;
+        SettingsAutoSyncCliLogs = Settings.AutoSyncAndPruneCliLogs;
+        DownloadArgsInput = Settings.DefaultDownloadArgs;
+        CompileArgsInput = Settings.DefaultMakeArgs;
+        ThemeChanged?.Invoke(Settings.Theme);
+        OnPropertyChanged(nameof(IsDarkTheme));
+        OnPropertyChanged(nameof(ThemeToggleLabel));
     }
 
     [RelayCommand]
@@ -990,6 +1104,7 @@ public partial class MainWindowViewModel : ObservableObject
             IsEnvironmentModalOpen = false;
             SetBanner(res.Message);
             await RefreshAllAsync();
+            _ = Packages.RefreshAllAsync();
             TriggerAutoKconfigReload(platform.Id);
         }
         catch (Exception ex)
@@ -1046,6 +1161,7 @@ public partial class MainWindowViewModel : ObservableObject
         return reason.StartsWith("platform_use:", StringComparison.Ordinal)
             || reason.StartsWith("source_target_selected:", StringComparison.Ordinal)
             || reason.StartsWith("platform_loaded:", StringComparison.Ordinal)
+            || reason.StartsWith("platform_config_imported:", StringComparison.Ordinal)
             || reason.Equals("source_targets_imported", StringComparison.Ordinal)
             || reason.Equals("external_build_finished", StringComparison.Ordinal)
             || reason.Equals("packages_installed", StringComparison.Ordinal)
@@ -1565,6 +1681,10 @@ public partial class MainWindowViewModel : ObservableObject
                         $"{finished.Task.OwbmTarget} / {finished.Task.OwrtTarget} · 耗时 {finished.Task.DurationMs / 1000.0:F1}s");
                 }
                 _ = RefreshAllAsync();
+                if (finished.Task.TaskKind is "pkg_sync" or "feeds")
+                {
+                    _ = Packages.RefreshAllAsync();
+                }
                 break;
 
             case ExternalBuildStatusEvent ext:
@@ -1593,6 +1713,13 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task HandleWorkspaceChangedAsync(string reason)
     {
         await RefreshAllAsync();
+        if (reason.StartsWith("package", StringComparison.Ordinal)
+            || reason.StartsWith("platform_use:", StringComparison.Ordinal)
+            || reason.StartsWith("source_target_selected:", StringComparison.Ordinal)
+            || reason.Equals("task_finished:pkg_sync", StringComparison.Ordinal))
+        {
+            _ = Packages.RefreshAllAsync();
+        }
         if (ShouldAutoReloadKconfigForReason(reason))
         {
             if ((DateTimeOffset.UtcNow - _lastExplicitKconfigReloadUtc).TotalMilliseconds > 800)

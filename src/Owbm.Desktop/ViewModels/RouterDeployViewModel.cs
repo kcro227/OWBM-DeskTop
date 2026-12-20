@@ -139,6 +139,15 @@ public partial class RouterDeployViewModel : ObservableObject
         SelectedArtifact = AvailableArtifacts.FirstOrDefault(a => a.Id == keepId) ?? AvailableArtifacts.FirstOrDefault();
     }
 
+    public void ReloadRoutersFromSettings()
+    {
+        var keepId = SelectedRouter?.Id;
+        Routers.Clear();
+        foreach (var r in _settings.Routers)
+            Routers.Add(r);
+        SelectedRouter = Routers.FirstOrDefault(r => r.Id == keepId) ?? Routers.FirstOrDefault();
+    }
+
     [RelayCommand]
     public void AddRouterProfile()
     {

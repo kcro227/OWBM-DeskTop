@@ -10,62 +10,84 @@
         <!-- TAB 0: CUSTOM PACKAGE FEEDS -->
         <Grid IsVisible="{Binding IsFeedsTab}" RowDefinitions="Auto,*,Auto" RowSpacing="8">
             <Border Grid.Row="0" Classes="ide-flat-pane" Padding="10,7">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" ClipToBounds="True">
                         <Path Classes="ide-icon sm accent" Data="{StaticResource IconPackage}" />
                         <TextBlock Text="自定义包源仓库" Classes="ide-card-title" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding FeedsConfigPath}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <TextBox Grid.Column="1" Width="190" Classes="ide-input" MinHeight="28" Padding="8,4"
+                             PlaceholderText="筛选包源名或 URL…"
+                             Text="{Binding FeedFilterQuery}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Button Classes="ide-btn" Content="检查远端更新" Command="{Binding CheckAllFeedUpdatesCommand}" IsEnabled="{Binding !IsCheckingUpdates}" />
                         <Button Classes="ide-primary" Content="同步全部包源" Command="{Binding SyncAllFeedsCommand}" />
-                        <Button Classes="ide-btn" Content="feeds.config 原文" Command="{Binding ToggleRawFeedsEditorCommand}" />
+                        <Button Classes="ide-toggle" Classes.active="{Binding ShowRawFeedsEditor}" Content="feeds.config 原文" Command="{Binding ToggleRawFeedsEditorCommand}" />
                     </StackPanel>
                 </Grid>
             </Border>
 
-            <!-- Feed List + Optional Raw Config Side Editor -->
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto">
+            <!-- Feed List + Optional Raw Config Side Editor (Dynamic Column Width -> Zero Dead Gap!) -->
+            <Grid x:Name="FeedsSplitGrid" Grid.Row="1" ColumnDefinitions="*,Auto,0">
                 <Border Grid.Column="0" Classes="ide-flat-pane" Padding="8">
-                    <ListBox Classes="ide-list" Padding="0,0,10,4" ItemsSource="{Binding Feeds}">
+                    <ListBox Classes="ide-list" Padding="0,0,8,4" ItemsSource="{Binding FilteredFeeds}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:FeedRowViewModel">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="2,3,6,3">
-                                    <StackPanel Spacing="3">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
-                                            <Border Classes="ide-badge-success" IsVisible="{Binding IsInstalled}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="2,3,4,3">
+                                    <!-- Left Info Column: Strictly clipped & WrapPanel-protected so badges/text NEVER collide with buttons -->
+                                    <StackPanel Grid.Column="0" Spacing="3" ClipToBounds="True" VerticalAlignment="Center">
+                                        <WrapPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Margin="0,0,7,2" VerticalAlignment="Center" />
+                                            <Border Classes="ide-badge-success" Margin="0,0,5,2" IsVisible="{Binding IsInstalled}">
                                                 <TextBlock Text="已安装" FontSize="10.5" Foreground="{DynamicResource IdeSuccessTextBrush}" />
                                             </Border>
-                                            <Border Classes="ide-badge-warning" IsVisible="{Binding IsOutdated}">
-                                                <TextBlock Text="有新版" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                            <Border Classes="ide-badge-warning" Margin="0,0,5,2" IsVisible="{Binding IsOutdated}"
+                                                    ToolTip.Tip="packages/ 中的代码与源码 package/custom/ 存在差异，点击「安装到源码」同步覆盖">
+                                                <TextBlock Text="源码待更新" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
                                             </Border>
-                                            <Border Classes="ide-badge-accent" IsVisible="{Binding IsListEnabled}">
+                                            <Border Classes="ide-badge" Margin="0,0,5,2" IsVisible="{Binding IsNotDownloaded}">
+                                                <TextBlock Text="未下载" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                            </Border>
+                                            <Border Classes="ide-badge-accent" Margin="0,0,5,2" IsVisible="{Binding IsListEnabled}">
                                                 <TextBlock Text="清单启用" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
                                             </Border>
-                                            <Border Classes="ide-badge" IsVisible="{Binding IsListCommented}">
+                                            <Border Classes="ide-badge" Margin="0,0,5,2" IsVisible="{Binding IsListCommented}">
                                                 <TextBlock Text="清单注释" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
                                             </Border>
-                                            <Border Classes="ide-badge-danger" IsVisible="{Binding HasRemoteMismatch}">
+                                            <Border Classes="ide-badge-warning" Margin="0,0,5,2" IsVisible="{Binding HasDirtyFiles}">
+                                                <TextBlock Text="{Binding DirtyBadgeText}" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                                            </Border>
+                                            <Border Classes="ide-badge-danger" Margin="0,0,5,2" IsVisible="{Binding HasRemoteMismatch}">
                                                 <TextBlock Text="URL 不一致" FontSize="10.5" Foreground="{DynamicResource IdeDangerTextBrush}" />
                                             </Border>
-                                        </StackPanel>
-                                        <TextBlock Text="{Binding Url}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}" TextTrimming="CharacterEllipsis" />
-                                        <StackPanel Orientation="Horizontal" Spacing="10">
-                                            <TextBlock Text="{Binding BranchAndCommit}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" />
+                                        </WrapPanel>
+                                        <TextBlock Text="{Binding Url}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextMutedBrush}"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Url}" />
+                                        <WrapPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding BranchAndCommit}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" Margin="0,0,10,0" />
                                             <TextBlock Text="{Binding UpdateStatusText}" Foreground="{Binding UpdateStatusBrush}" FontSize="11" FontWeight="SemiBold" />
-                                        </StackPanel>
+                                        </WrapPanel>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button Classes="ide-btn" Content="同步"
+
+                                    <!-- Right Action Bar -->
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                                        <Button Classes="ide-btn" Padding="8,4" Content="同步"
                                                 Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).SyncSingleFeedCommand}"
                                                 CommandParameter="{Binding}" />
-                                        <Button Classes="ide-btn" Content="切换清单"
+                                        <Button Classes="ide-btn" Padding="8,4" Content="切换清单"
                                                 Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).ToggleFeedInPackagelistCommand}"
                                                 CommandParameter="{Binding}" />
-                                        <Button Classes="ide-primary" Content="安装到源码"
+                                        <Button Classes="ide-primary" Padding="9,4" Content="安装到源码"
+                                                IsEnabled="{Binding !$parent[UserControl].((vm:PackagesViewModel)DataContext).IsBusy}"
                                                 Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).InstallSinglePackageCommand}"
                                                 CommandParameter="{Binding Name}" />
+                                        <Button Classes="ide-ghost" Padding="5,4"
+                                                IsVisible="{Binding CanDeleteFromConfig}"
+                                                ToolTip.Tip="从 feeds.config 移除此包源（不删除本地目录）"
+                                                Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).DeleteFeedCommand}"
+                                                CommandParameter="{Binding}">
+                                            <Path Classes="ide-icon xs" Data="{StaticResource IconTrash}" />
+                                        </Button>
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -75,15 +97,24 @@
 
                 <GridSplitter Grid.Column="1" Classes="ide-splitter-v" IsVisible="{Binding ShowRawFeedsEditor}" />
 
-                <Border Grid.Column="2" Width="380" Classes="ide-flat-pane" Padding="10" IsVisible="{Binding ShowRawFeedsEditor}">
+                <Border Grid.Column="2" Classes="ide-flat-pane" Padding="10" IsVisible="{Binding ShowRawFeedsEditor}">
                     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
-                        <TextBlock Text="FEEDS.CONFIG 原文" Classes="ide-section-label" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="FEEDS.CONFIG 原文" Classes="ide-section-label" VerticalAlignment="Center" />
+                            <Border Classes="ide-badge-warning" IsVisible="{Binding IsFeedsRawDirty}">
+                                <TextBlock Text="未保存草稿" FontSize="10" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                            </Border>
+                        </StackPanel>
                         <TextBox Grid.Row="1"
                                  Classes="ide-code-editor"
                                  Text="{Binding FeedsRawConfig}"
                                  AcceptsReturn="True"
-                                 TextWrapping="NoWrap" />
-                        <Button Grid.Row="2" Classes="ide-primary" Content="保存 feeds.config" HorizontalAlignment="Right" Command="{Binding SaveFeedsRawConfigCommand}" />
+                                 TextWrapping="NoWrap"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+                        <Button Grid.Row="2" Classes="ide-primary" Content="保存 feeds.config" HorizontalAlignment="Right"
+                                IsEnabled="{Binding IsFeedsRawDirty}"
+                                Command="{Binding SaveFeedsRawConfigCommand}" />
                     </Grid>
                 </Border>
             </Grid>
@@ -193,28 +224,43 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                     <StackPanel Spacing="1">
                         <TextBlock Text="源码树已安装自定义包 (package/custom/)" Classes="ide-card-title" />
-                        <TextBlock Text="packages/ 上游更新时会自动标记「有新版本」，支持一键重装覆盖。" Classes="ide-subtle" />
+                        <TextBlock Text="当 packages/ 中的文件与 package/custom/ 存在差异时会自动标记「源码待更新」，支持一键重装覆盖。" Classes="ide-subtle" />
                     </StackPanel>
                     <Button Grid.Column="1" Classes="ide-primary" Content="按清单一键安装全部" Command="{Binding InstallAllFromListCommand}" VerticalAlignment="Center" />
                 </Grid>
 
-                <ListBox Grid.Row="1" Classes="ide-list" ItemsSource="{Binding InstalledPackages}">
+                <ListBox Grid.Row="1" Classes="ide-list" Padding="0,0,8,4" ItemsSource="{Binding InstalledPackages}">
                     <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="proto:InstalledCustomPkgDto">
-                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="2,3">
-                                <StackPanel Spacing="2">
-                                    <StackPanel Orientation="Horizontal" Spacing="8">
-                                        <TextBlock Text="{Binding Name}" Classes="ide-mono" FontWeight="SemiBold" FontSize="13" />
-                                        <Border Classes="ide-badge-warning" IsVisible="{Binding Outdated}">
-                                            <TextBlock Text="有新版本" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
+                        <DataTemplate x:DataType="vm:InstalledPackageRow">
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="2,3,4,3">
+                                <StackPanel Spacing="2" ClipToBounds="True">
+                                    <WrapPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Name}" Classes="ide-mono" FontWeight="SemiBold" FontSize="13" Margin="0,0,8,2" />
+                                        <Border Classes="ide-badge-warning" Margin="0,0,5,2" IsVisible="{Binding Outdated}"
+                                                ToolTip.Tip="packages/ 源码内容已更新，建议重装覆盖">
+                                            <TextBlock Text="源码待更新" FontSize="10.5" Foreground="{DynamicResource IdeWarningTextBrush}" />
                                         </Border>
+                                        <Border Classes="ide-badge-accent" Margin="0,0,5,2" IsVisible="{Binding IsListEnabled}">
+                                            <TextBlock Text="清单启用" FontSize="10.5" Foreground="{DynamicResource IdeAccentTextBrush}" />
+                                        </Border>
+                                        <Border Classes="ide-badge" Margin="0,0,5,2" IsVisible="{Binding IsListCommented}">
+                                            <TextBlock Text="清单注释" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                        </Border>
+                                        <Border Classes="ide-badge" Margin="0,0,5,2" IsVisible="{Binding IsListAbsent}">
+                                            <TextBlock Text="未在清单" FontSize="10.5" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                        </Border>
+                                    </WrapPanel>
+                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                        <TextBlock Text="{Binding SourceText}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeTextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding FileCount, StringFormat='共 {0} 个文件'}" Classes="ide-subtle" />
                                     </StackPanel>
-                                    <TextBlock Text="{Binding FileCount, StringFormat='共 {0} 个文件'}" Classes="ide-subtle" />
                                 </StackPanel>
                                 <Button Grid.Column="1" Classes="ide-btn" Content="重装覆盖"
+                                        IsEnabled="{Binding !$parent[UserControl].((vm:PackagesViewModel)DataContext).IsBusy}"
                                         Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).InstallSinglePackageCommand}"
                                         CommandParameter="{Binding Name}" />
                                 <Button Grid.Column="2" Classes="ide-btn" Content="移除"
+                                        IsEnabled="{Binding !$parent[UserControl].((vm:PackagesViewModel)DataContext).IsBusy}"
                                         Command="{Binding $parent[UserControl].((vm:PackagesViewModel)DataContext).RemoveInstalledPackageCommand}"
                                         CommandParameter="{Binding}" />
                             </Grid>

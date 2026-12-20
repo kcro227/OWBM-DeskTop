@@ -410,10 +410,13 @@
                                     </Button>
                                 </StackPanel>
 
-                                <StackPanel Grid.Row="2" Margin="8,0,8,10" Spacing="5">
-                                    <Button Classes="ide-btn" HorizontalAlignment="Stretch" Content="检查包源远端更新" Command="{Binding Packages.CheckAllFeedUpdatesCommand}" IsEnabled="{Binding !Packages.IsCheckingUpdates}" />
-                                    <Button Classes="ide-primary" HorizontalAlignment="Stretch" Content="同步全部包源" Command="{Binding Packages.SyncAllFeedsCommand}" />
-                                </StackPanel>
+                                <Border Grid.Row="2" Margin="8,0,8,10" Padding="9,8" Background="{DynamicResource IdeCanvasBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="1" CornerRadius="5">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="当前平台包清单" Classes="ide-section-label" />
+                                        <TextBlock Text="{Binding CurrentOwrtTarget}" Classes="ide-mono-sm" Foreground="{DynamicResource IdeAccentTextBrush}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="切换硬件平台后包清单与安装状态自动同步刷新。" Classes="ide-subtle" FontSize="10.5" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
                             </Grid>
 
                             <!-- SIDEBAR 4: LOGS & ARTIFACTS EXPLORER -->
@@ -1307,44 +1310,80 @@
 
                                 <ScrollViewer Grid.Row="1">
                                     <Grid Margin="12" ColumnDefinitions="1*,1*" ColumnSpacing="12">
-                                        <!-- Left Column: Connection Profile Management -->
-                                        <Border Grid.Column="0" Classes="ide-flat-pane" Padding="14" VerticalAlignment="Top">
-                                            <StackPanel Spacing="10">
-                                                <Grid ColumnDefinitions="*,Auto">
-                                                    <TextBlock Text="连接 PROFILE 配置" Classes="ide-section-label" VerticalAlignment="Center" />
-                                                    <Button Grid.Column="1" Classes="ide-btn" Command="{Binding AddNewConnectionProfileCommand}">
-                                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                                            <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
-                                                            <TextBlock Text="新增远端连接" />
-                                                        </StackPanel>
-                                                    </Button>
-                                                </Grid>
-
-                                                <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="9" ColumnSpacing="10">
-                                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="配置名称" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Row="0" Grid.Column="1" Classes="ide-input" Text="{Binding EditProfileName}" />
-
-                                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="连接模式" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <CheckBox Grid.Row="1" Grid.Column="1" Content="远端 Linux 主机（不勾选则自动管理本机 WSL）" FontSize="12" IsChecked="{Binding EditProfileIsRemote}" />
-
-                                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="WSL 发行版" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Row="2" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWslDistro}" IsEnabled="{Binding !EditProfileIsRemote}" />
-
-                                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="工作区根目录" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Row="3" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWorkspaceRoot}" />
-
-                                                    <TextBlock Grid.Row="4" Grid.Column="0" Text="主机与端口" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <Grid Grid.Row="4" Grid.Column="1" ColumnDefinitions="*,108" ColumnSpacing="8">
-                                                        <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileHost}" />
-                                                        <NumericUpDown Grid.Column="1" Minimum="1" Maximum="65535" Value="{Binding EditProfilePort}" FormatString="0"
-                                                                       ShowButtonSpinner="False" FontFamily="{StaticResource MonoFont}" />
+                                        <!-- Left Column: Connection Profile Management + Config Backup/Import Center -->
+                                        <StackPanel Grid.Column="0" Spacing="12" VerticalAlignment="Top">
+                                            <Border Classes="ide-flat-pane" Padding="14">
+                                                <StackPanel Spacing="10">
+                                                    <Grid ColumnDefinitions="*,Auto">
+                                                        <TextBlock Text="连接 PROFILE 配置" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                        <Button Grid.Column="1" Classes="ide-btn" Command="{Binding AddNewConnectionProfileCommand}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                                <Path Classes="ide-icon xs" Data="{StaticResource IconPlus}" />
+                                                                <TextBlock Text="新增远端连接" />
+                                                            </StackPanel>
+                                                        </Button>
                                                     </Grid>
 
-                                                    <TextBlock Grid.Row="5" Grid.Column="0" Text="远端 Token" Classes="ide-muted" VerticalAlignment="Center" />
-                                                    <TextBox Grid.Row="5" Grid.Column="1" Classes="ide-input" PlaceholderText="本机 WSL 自动读取无需填写；远端留空保持原 Token" PasswordChar="●" Text="{Binding EditProfileTokenPlain}" />
-                                                </Grid>
-                                            </StackPanel>
-                                        </Border>
+                                                    <Grid ColumnDefinitions="120,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto" RowSpacing="9" ColumnSpacing="10">
+                                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="配置名称" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <TextBox Grid.Row="0" Grid.Column="1" Classes="ide-input" Text="{Binding EditProfileName}" />
+
+                                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="连接模式" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <CheckBox Grid.Row="1" Grid.Column="1" Content="远端 Linux 主机（不勾选则自动管理本机 WSL）" FontSize="12" IsChecked="{Binding EditProfileIsRemote}" />
+
+                                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="WSL 发行版" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <TextBox Grid.Row="2" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWslDistro}" IsEnabled="{Binding !EditProfileIsRemote}" />
+
+                                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="工作区根目录" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <TextBox Grid.Row="3" Grid.Column="1" Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileWorkspaceRoot}" />
+
+                                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="主机与端口" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <Grid Grid.Row="4" Grid.Column="1" ColumnDefinitions="*,108" ColumnSpacing="8">
+                                                            <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" Text="{Binding EditProfileHost}" />
+                                                            <NumericUpDown Grid.Column="1" Minimum="1" Maximum="65535" Value="{Binding EditProfilePort}" FormatString="0"
+                                                                           ShowButtonSpinner="False" FontFamily="{StaticResource MonoFont}" />
+                                                        </Grid>
+
+                                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="远端 Token" Classes="ide-muted" VerticalAlignment="Center" />
+                                                        <TextBox Grid.Row="5" Grid.Column="1" Classes="ide-input" PlaceholderText="本机 WSL 自动读取无需填写；远端留空保持原 Token" PasswordChar="●" Text="{Binding EditProfileTokenPlain}" />
+                                                    </Grid>
+                                                </StackPanel>
+                                            </Border>
+
+                                            <!-- Config Backup, Export & Import Center Card -->
+                                            <Border Classes="ide-flat-pane" Padding="14">
+                                                <StackPanel Spacing="10">
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="配置备份、导出与导入中心" Classes="ide-section-label" />
+                                                        <TextBlock Text="导入 owbm export 导出的配置目录或 .zip/.tar.gz 压缩包（支持预览与按目标勾选）、导入单平台 OpenWrt .config，以及迁移桌面客户端设置。"
+                                                                   Classes="ide-subtle" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <WrapPanel Orientation="Horizontal">
+                                                        <Button Classes="ide-primary" Padding="11,6" Margin="0,0,8,6"
+                                                                Command="{Binding OpenConfigTransferModalCommand}" CommandParameter="0">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Classes="ide-icon xs on-accent" Data="{StaticResource IconPackage}" />
+                                                                <TextBlock Text="导入 / 导出 owbm 配置…" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="ide-btn" Padding="11,6" Margin="0,0,8,6"
+                                                                Command="{Binding OpenConfigTransferModalCommand}" CommandParameter="1">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Classes="ide-icon xs" Data="{StaticResource IconSliders}" />
+                                                                <TextBlock Text="单平台 .config…" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                        <Button Classes="ide-btn" Padding="11,6" Margin="0,0,0,6"
+                                                                Command="{Binding OpenConfigTransferModalCommand}" CommandParameter="2">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Classes="ide-icon xs" Data="{StaticResource IconSettings}" />
+                                                                <TextBlock Text="客户端设置 (settings.json)…" />
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </WrapPanel>
+                                                </StackPanel>
+                                            </Border>
+                                        </StackPanel>
 
                                         <!-- Right Column: Lifecycle + Appearance & Desktop Integration -->
                                         <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Top">
@@ -1598,11 +1637,18 @@
                                         <Border Height="1" Background="{DynamicResource IdeBorderBrush}" />
 
                                         <StackPanel Spacing="6">
-                                            <TextBlock Text="配置导出与恢复" Classes="ide-section-label" />
-                                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="5">
-                                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="backup/owbm-export" Text="{Binding BackupPathInput}" />
-                                                <Button Grid.Column="1" Classes="ide-btn" Content="导出" Command="{Binding ExportTargetsCommand}" IsEnabled="{Binding IsConnected}" />
-                                                <Button Grid.Column="2" Classes="ide-btn" Content="导入" Command="{Binding ImportTargetsCommand}" IsEnabled="{Binding CanMutateWorkspace}" />
+                                            <Grid ColumnDefinitions="*,Auto">
+                                                <TextBlock Text="配置导出与恢复" Classes="ide-section-label" VerticalAlignment="Center" />
+                                                <Button Grid.Column="1" Classes="ide-ghost" Padding="6,2" FontSize="11" Content="导入/导出中心…"
+                                                        Command="{Binding OpenConfigTransferFromBackupInputCommand}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="5">
+                                                <TextBox Classes="ide-input" FontFamily="{StaticResource MonoFont}" PlaceholderText="backup/owbm-export 或 B:\backup" Text="{Binding BackupPathInput}" />
+                                                <Button Grid.Column="1" Classes="ide-btn" Padding="8,5" Content="浏览…" Command="{Binding BrowseBackupPathFolderCommand}" />
+                                            </Grid>
+                                            <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                                                <Button Grid.Column="0" Classes="ide-btn" Content="快速导出目录" Command="{Binding ExportTargetsCommand}" IsEnabled="{Binding IsConnected}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                                                <Button Grid.Column="1" Classes="ide-primary" Content="预览并导入…" Command="{Binding ImportTargetsCommand}" IsEnabled="{Binding CanMutateWorkspace}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                                             </Grid>
                                         </StackPanel>
                                     </StackPanel>
@@ -1720,6 +1766,40 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- ================= OVERLAY 3: UNIFIED CONFIG EXPORT & IMPORT CENTER ================= -->
+            <Grid x:Name="ConfigTransferOverlay" IsVisible="{Binding IsConfigTransferModalOpen}" Background="{DynamicResource IdeBackdropBrush}" PointerPressed="OnConfigTransferBackdropPressed">
+                <Border x:Name="ConfigTransferCard"
+                        Classes="ide-modal"
+                        Width="860"
+                        MaxHeight="700"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Margin="40,36"
+                        RenderTransformOrigin="50%,50%"
+                        PointerPressed="OnModalSurfacePressed">
+                    <Grid RowDefinitions="44,*">
+                        <Border Grid.Row="0" Background="{DynamicResource IdeChromeBgBrush}" BorderBrush="{DynamicResource IdeBorderBrush}" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0" Padding="14,0">
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Path Classes="ide-icon accent" Data="{StaticResource IconPackage}" />
+                                    <TextBlock Text="配置备份、导出与导入中心" Classes="ide-page-title" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Border Classes="ide-kbd">
+                                        <TextBlock Text="Esc" Classes="ide-mono-sm" FontSize="10" Foreground="{DynamicResource IdeTextMutedBrush}" />
+                                    </Border>
+                                    <Button Classes="ide-ghost" Padding="6,4" Command="{Binding CloseConfigTransferModalCommand}" ToolTip.Tip="关闭 (Esc)">
+                                        <Path Classes="ide-icon sm" Data="{StaticResource IconClose}" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <views:ConfigTransferView Grid.Row="1" DataContext="{Binding ConfigTransfer}" />
                     </Grid>
                 </Border>
             </Grid>

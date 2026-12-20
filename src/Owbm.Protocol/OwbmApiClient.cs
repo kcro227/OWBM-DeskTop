@@ -86,8 +86,74 @@ public sealed class OwbmApiClient : IDisposable
     public Task<ExportManifestDto> ExportSourceTargetsAsync(string path, CancellationToken ct = default)
         => SendAsync<ExportManifestDto>(HttpMethod.Post, "api/v1/source-targets/export", new ExportImportRequest(path), true, ct);
 
+    public async Task DownloadExportArchiveAsync(string format, string destinationFile, CancellationToken ct = default)
+    {
+        using var req = CreateRequest(
+            HttpMethod.Get,
+            $"api/v1/source-targets/export/archive?format={Uri.EscapeDataString(format)}",
+            null,
+            true);
+        using var resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
+        await EnsureSuccessAsync(resp, ct).ConfigureAwait(false);
+
+        var dir = Path.GetDirectoryName(destinationFile);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+        await using var src = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        await using var dst = File.Create(destinationFile);
+        await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+    }
+
+    public Task<ImportPreviewResponse> PreviewImportSourceTargetsAsync(string path, CancellationToken ct = default)
+        => SendAsync<ImportPreviewResponse>(HttpMethod.Post, "api/v1/source-targets/import/preview", new ExportImportRequest(path), true, ct);
+
+    public async Task<ImportPreviewResponse> UploadPreviewImportSourceTargetsAsync(
+        string fileName,
+        byte[] archiveBytes,
+        CancellationToken ct = default)
+    {
+        using var req = CreateRequest(
+            HttpMethod.Post,
+            $"api/v1/source-targets/import/upload-preview?filename={Uri.EscapeDataString(fileName)}",
+            null,
+            true);
+        req.Content = new ByteArrayContent(archiveBytes);
+        req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        await EnsureSuccessAsync(resp, ct).ConfigureAwait(false);
+        var result = await resp.Content.ReadFromJsonAsync<ImportPreviewResponse>(OwbmJson.Options, ct).ConfigureAwait(false);
+        return result ?? throw new InvalidOperationException("Empty JSON response from upload-preview");
+    }
+
     public Task<ExportManifestDto> ImportSourceTargetsAsync(string path, CancellationToken ct = default)
-        => SendAsync<ExportManifestDto>(HttpMethod.Post, "api/v1/source-targets/import", new ExportImportRequest(path), true, ct);
+        => SendAsync<ExportManifestDto>(HttpMethod.Post, "api/v1/source-targets/import", new ImportTargetsRequest(Path: path), true, ct);
+
+    public Task<ExportManifestDto> ImportSourceTargetsAsync(ImportTargetsRequest req, CancellationToken ct = default)
+        => SendAsync<ExportManifestDto>(HttpMethod.Post, "api/v1/source-targets/import", req, true, ct);
+
+    public Task<DotConfigPreviewResponse> PreviewDotConfigAsync(string content, CancellationToken ct = default)
+        => SendAsync<DotConfigPreviewResponse>(HttpMethod.Post, "api/v1/platforms/config/preview", new DotConfigPreviewRequest(content), true, ct);
+
+    public Task<ImportDotConfigResponse> ImportDotConfigAsync(ImportDotConfigRequest req, CancellationToken ct = default)
+        => SendAsync<ImportDotConfigResponse>(HttpMethod.Post, "api/v1/platforms/config/import", req, true, ct);
+
+    public async Task<(string SuggestedFileName, string Content)> ExportDotConfigAsync(
+        bool fromSource = true,
+        string? targetPlatform = null,
+        CancellationToken ct = default)
+    {
+        var qs = new List<string> { $"source={(fromSource ? "active" : "archive")}" };
+        if (!string.IsNullOrWhiteSpace(targetPlatform))
+            qs.Add($"target={Uri.EscapeDataString(targetPlatform)}");
+        using var req = CreateRequest(HttpMethod.Get, $"api/v1/platforms/config/export?{string.Join("&", qs)}", null, true);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        await EnsureSuccessAsync(resp, ct).ConfigureAwait(false);
+        var fname = resp.Content.Headers.ContentDisposition?.FileNameStar
+            ?? resp.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+            ?? "openwrt.config";
+        var text = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        return (fname, text);
+    }
 
     public Task<PlatformsResponse> GetPlatformsAsync(string? filter = null, bool archivedOnly = false, CancellationToken ct = default)
     {
@@ -253,6 +319,9 @@ public sealed class OwbmApiClient : IDisposable
 
     public Task<PackageFeedsResponse> SavePackageFeedsRawAsync(string content, CancellationToken ct = default)
         => SendAsync<PackageFeedsResponse>(HttpMethod.Put, "api/v1/packages/feeds/raw", new SaveRawTextRequest(content), true, ct);
+
+    public Task<PackageFeedsResponse> DeletePackageFeedAsync(string name, CancellationToken ct = default)
+        => SendAsync<PackageFeedsResponse>(HttpMethod.Delete, $"api/v1/packages/feeds/{Uri.EscapeDataString(name)}", null, true, ct);
 
     public Task<FeedUpdatesResponse> CheckFeedUpdatesAsync(IReadOnlyList<string>? names = null, CancellationToken ct = default)
         => SendAsync<FeedUpdatesResponse>(HttpMethod.Post, "api/v1/packages/feeds/check-updates", new CheckFeedUpdatesRequest(names), true, ct);
