@@ -3,11 +3,11 @@
 > OpenWrt 构建管理器（`owbm`）的 **Windows 原生桌面客户端**，采用 **VS Code 经典双栏 IDE 架构**，基于 **.NET 11 + Avalonia UI 12 + FluentAvalonia 3** 构建，通过 HTTP REST + WebSocket 与 WSL / Linux 服务端 `owbmd` 协同工作。
 
 [![Release](https://img.shields.io/github/v/release/kcro227/OWBM-DeaskTop?style=flat-square&color=3B82F6)](https://github.com/kcro227/OWBM-DeaskTop/releases)
-[![Server Repo](https://img.shields.io/badge/Server-OpenWRT--Builder-22C55E?style=flat-square)](https://github.com/kcro227/OpenWRT-Builder)
+[![Server Repo](https://img.shields.io/badge/Server-OpenWRT--BuildManger-22C55E?style=flat-square)](https://github.com/kcro227/OpenWRT-BuildManger)
 [![.NET](https://img.shields.io/badge/.NET-11.0-512BD4?style=flat-square)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6?style=flat-square)]()
 
-- **配套 WSL / Linux 服务端仓库**：[kcro227/OpenWRT-Builder](https://github.com/kcro227/OpenWRT-Builder)（分支 `rust`，提供 `owbmd` 守护服务与 `owbm` 终端 CLI）
+- **配套 WSL / Linux 服务端仓库**：[kcro227/OpenWRT-BuildManger](https://github.com/kcro227/OpenWRT-BuildManger)（分支 `rust`，提供 `owbmd` 守护服务与 `owbm` 终端 CLI）
 - **预编译下载**：前往 [Releases](https://github.com/kcro227/OWBM-DeaskTop/releases) 获取最新 Windows 安装包或单文件独立版 `.exe`
 
 ---
@@ -53,7 +53,7 @@
 
 ### 1. 准备 WSL / Linux 服务端
 
-请先按 [kcro227/OpenWRT-Builder](https://github.com/kcro227/OpenWRT-Builder) 说明编译安装服务端 `owbm` 与 `owbmd`：
+请先按 [kcro227/OpenWRT-BuildManger](https://github.com/kcro227/OpenWRT-BuildManger) 说明编译安装服务端 `owbm` 与 `owbmd`：
 
 ```bash
 cd /home/ikun/openwrt

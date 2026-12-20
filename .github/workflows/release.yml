@@ -81,7 +81,7 @@ jobs:
             ## owbm-desktop ${{ steps.meta.outputs.tag }}
 
             OpenWrt 构建管理器（`owbm`）Windows 桌面客户端首个正式发行版。
-            配套 WSL / Linux 服务端仓库：[kcro227/OpenWRT-Builder](https://github.com/kcro227/OpenWRT-Builder)（分支 `rust`）。
+            配套 WSL / Linux 服务端仓库：[kcro227/OpenWRT-BuildManger](https://github.com/kcro227/OpenWRT-BuildManger)（分支 `rust`）。
 
             ### 下载说明
             - **`owbm-desktop-${{ steps.meta.outputs.tag }}-win-x64-standalone.exe`**（推荐）：单文件自包含独立版，内置 .NET 运行时与应用图标，放到任意普通目录双击即可运行。
